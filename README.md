@@ -15,3 +15,11 @@ Nesta fase, a localização é simulada com base em posições do BRT do Rio de 
 ## Fluxo de trabalho
 
 Cada feature é feita em uma branch própria (`feature/nome`), criada a partir da `main`.
+
+## Como rodar
+
+1. Instale as dependências: `npm install`
+2. Inicie o projeto: `npm start`
+3. No Android, abra o app Expo Go e leia o QR code. O celular e o computador precisam estar na mesma rede Wi-Fi.
+
+Verificações: `npm run typecheck` e `npm run lint`.
