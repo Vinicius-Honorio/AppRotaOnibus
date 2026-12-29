@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { listarLinhas } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
 import type { Linha } from '../types/transporte';
+import { filtrarLinhas } from '../utils/filtrarLinhas';
 
 type LinhaComOnibus = Linha & { quantidadeOnibus: number };
 
@@ -11,9 +12,9 @@ type Props = {
   aoEscolherLinha: (linha: Linha) => void;
 };
 
-// A busca de linhas entra em uma próxima etapa.
 export function HomeScreen({ aoEscolherLinha }: Props) {
   const [linhas, setLinhas] = useState<LinhaComOnibus[]>([]);
+  const [busca, setBusca] = useState('');
 
   useEffect(() => {
     async function carregar() {
@@ -30,12 +31,36 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
     void carregar();
   }, []);
 
+  const linhasEncontradas = filtrarLinhas(linhas, busca);
+
   return (
-    <ScrollView style={styles.tela} contentContainerStyle={styles.conteudo}>
+    <ScrollView
+      style={styles.tela}
+      contentContainerStyle={styles.conteudo}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.titulo}>Rota de Ônibus</Text>
       <Text style={styles.aviso}>Simulação com posições gravadas do BRT do Rio</Text>
 
-      {linhas.map((linha) => (
+      <TextInput
+        value={busca}
+        onChangeText={setBusca}
+        placeholder="Buscar por número ou nome"
+        placeholderTextColor="#4a5b68"
+        accessibilityLabel="Buscar linha por número ou nome"
+        autoCorrect={false}
+        returnKeyType="search"
+        clearButtonMode="while-editing"
+        style={styles.busca}
+      />
+
+      {linhas.length > 0 && linhasEncontradas.length === 0 && (
+        <Text style={styles.vazio} accessibilityLiveRegion="polite">
+          Nenhuma linha encontrada para “{busca.trim()}”.
+        </Text>
+      )}
+
+      {linhasEncontradas.map((linha) => (
         <Pressable
           key={linha.id}
           onPress={() => aoEscolherLinha(linha)}
@@ -66,6 +91,16 @@ const styles = StyleSheet.create({
   conteudo: { paddingHorizontal: 24, paddingTop: 72, paddingBottom: 48 },
   titulo: { fontSize: 28, fontWeight: '700', color: '#12324a' },
   aviso: { marginTop: 4, marginBottom: 24, fontSize: 15, color: '#4a5b68' },
+  busca: {
+    minHeight: 48,
+    marginBottom: 12,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: '#e8eef2',
+    fontSize: 16,
+    color: '#12324a',
+  },
+  vazio: { paddingVertical: 24, fontSize: 15, textAlign: 'center', color: '#4a5b68' },
   linha: {
     flexDirection: 'row',
     alignItems: 'center',
