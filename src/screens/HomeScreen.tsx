@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { listarLinhas } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
@@ -7,8 +7,12 @@ import type { Linha } from '../types/transporte';
 
 type LinhaComOnibus = Linha & { quantidadeOnibus: number };
 
-// Tela provisória para conferir os dados; o mapa e a busca entram nas próximas etapas.
-export function HomeScreen() {
+type Props = {
+  aoEscolherLinha: (linha: Linha) => void;
+};
+
+// A busca de linhas entra em uma próxima etapa.
+export function HomeScreen({ aoEscolherLinha }: Props) {
   const [linhas, setLinhas] = useState<LinhaComOnibus[]>([]);
 
   useEffect(() => {
@@ -32,7 +36,13 @@ export function HomeScreen() {
       <Text style={styles.aviso}>Simulação com posições gravadas do BRT do Rio</Text>
 
       {linhas.map((linha) => (
-        <View key={linha.id} style={styles.linha}>
+        <Pressable
+          key={linha.id}
+          onPress={() => aoEscolherLinha(linha)}
+          accessibilityRole="button"
+          accessibilityHint="Abre o mapa da linha"
+          style={({ pressed }) => [styles.linha, pressed && styles.linhaPressionada]}
+        >
           <View style={[styles.numero, { backgroundColor: linha.cor }]}>
             <Text style={[styles.numeroTexto, { color: linha.corTexto }]}>{linha.numero}</Text>
           </View>
@@ -42,7 +52,8 @@ export function HomeScreen() {
               {linha.tipo} · {linha.quantidadeOnibus} ônibus agora
             </Text>
           </View>
-        </View>
+          <Text style={styles.abrir}>›</Text>
+        </Pressable>
       ))}
 
       <Text style={styles.fonte}>Dados: SMTR / Prefeitura do Rio (CC BY 4.0)</Text>
@@ -62,6 +73,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#c5d0d8',
   },
+  linhaPressionada: { opacity: 0.6 },
+  abrir: { marginLeft: 8, fontSize: 24, color: '#4a5b68' },
   numero: { minWidth: 52, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
   numeroTexto: { fontSize: 18, fontWeight: '700' },
   descricao: { flex: 1, marginLeft: 14 },
