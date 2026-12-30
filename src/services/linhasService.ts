@@ -4,7 +4,7 @@ import type { Linha, LinhaDetalhada } from '../types/transporte';
 const linhas = dadosLinhas as LinhaDetalhada[];
 
 export async function listarLinhas(): Promise<Linha[]> {
-  return linhas.map(({ trajetos, ...linha }) => linha);
+  return linhas.map(({ trajetos, velocidadeMediaKmH, ...linha }) => linha);
 }
 
 export async function buscarLinha(linhaId: string): Promise<LinhaDetalhada | null> {

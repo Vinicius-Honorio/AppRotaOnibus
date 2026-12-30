@@ -27,6 +27,8 @@ export type Linha = {
 };
 
 export type LinhaDetalhada = Linha & {
+  /** Já conta o tempo parado em estações e semáforos. */
+  velocidadeMediaKmH: number;
   trajetos: Trajeto[];
 };
 

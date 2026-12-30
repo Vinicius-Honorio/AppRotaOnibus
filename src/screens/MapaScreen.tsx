@@ -7,12 +7,21 @@ import { FaixaAviso } from '../components/FaixaAviso';
 import { MarcadorDesenhado } from '../components/MarcadorDesenhado';
 import { MarcadorOnibus } from '../components/MarcadorOnibus';
 import { MensagemErro } from '../components/MensagemErro';
+import { Painel } from '../components/Painel';
 import { PainelLocalizacao } from '../components/PainelLocalizacao';
 import { buscarLinha } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
-import type { Coordenada, Linha, LinhaDetalhada, Onibus, Sentido } from '../types/transporte';
+import type {
+  Coordenada,
+  Linha,
+  LinhaDetalhada,
+  Onibus,
+  Parada,
+  Sentido,
+} from '../types/transporte';
 import { formatarHorario } from '../utils/formatarHorario';
 import { paradaMaisProxima } from '../utils/paradaMaisProxima';
+import { preverChegada } from '../utils/preverChegada';
 import { useMinhaLocalizacao } from '../utils/useMinhaLocalizacao';
 import { useSemConexao } from '../utils/useSemConexao';
 
@@ -50,7 +59,9 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
   const [tentativa, setTentativa] = useState(0);
   const [onibus, setOnibus] = useState<Onibus[] | null>(null);
   const [falhaOnibus, setFalhaOnibus] = useState(false);
+  const [consultadoEm, setConsultadoEm] = useState(0);
   const [sentido, setSentido] = useState<Sentido>('ida');
+  const [paradaEscolhida, setParadaEscolhida] = useState<Parada | null>(null);
   const [mapaPronto, setMapaPronto] = useState(false);
   const mapa = useRef<MapView>(null);
   const semConexao = useSemConexao();
@@ -92,6 +103,7 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
         const encontrados = await buscarOnibusDaLinha(linha.id);
         if (!ativo) return;
         setOnibus(encontrados);
+        setConsultadoEm(Date.now());
         setFalhaOnibus(false);
       } catch {
         // Mantém os ônibus já mostrados; a próxima atualização tenta de novo.
@@ -121,6 +133,24 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
   const onibusNoSentido = (onibus ?? []).filter((item) => item.sentido === sentido);
   const maisProxima = trajeto && posicao ? paradaMaisProxima(trajeto.paradas, posicao) : null;
   const ultimaPosicao = Math.max(...onibusNoSentido.map(({ atualizadoEm }) => atualizadoEm));
+
+  function escolherSentido(novo: Sentido) {
+    setSentido(novo);
+    setParadaEscolhida(null);
+  }
+
+  function textoDaPrevisao(parada: Parada) {
+    if (!detalhes || !trajeto) return null;
+    if (parada === trajeto.paradas[0]) return 'A linha começa aqui: sem previsão de chegada.';
+    // Com posições velhas, a conta diria que o ônibus está chegando mesmo sem saber.
+    if (falhaOnibus) return 'Previsão indisponível agora.';
+    if (!onibus) return 'Calculando previsão…';
+
+    const minutos = preverChegada(detalhes, trajeto, parada, onibus, consultadoEm);
+    if (minutos === null) return 'Nenhum ônibus a caminho agora.';
+    if (minutos < 1) return 'Próximo ônibus: chegando';
+    return `Próximo ônibus: cerca de ${Math.round(minutos)} min`;
+  }
 
   function verParadaMaisProxima() {
     if (!posicao || !maisProxima) return;
@@ -171,7 +201,7 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
           return (
             <Pressable
               key={item.sentido}
-              onPress={() => setSentido(item.sentido)}
+              onPress={() => escolherSentido(item.sentido)}
               accessibilityRole="button"
               accessibilityState={{ selected: selecionado }}
               style={[styles.sentido, selecionado && styles.sentidoSelecionado]}
@@ -233,6 +263,7 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
                   description={destacada ? 'Parada mais próxima de você' : undefined}
                   anchor={{ x: 0.5, y: 0.5 }}
                   zIndex={1}
+                  onPress={() => setParadaEscolhida(parada)}
                 >
                   <View
                     style={[
@@ -254,10 +285,20 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
         )}
       </View>
 
-      {trajeto && (
+      {paradaEscolhida && (
+        <Painel
+          rotulo="Parada escolhida"
+          titulo={paradaEscolhida.nome}
+          detalhes={[textoDaPrevisao(paradaEscolhida) ?? '']}
+          botao={{ texto: 'Fechar', aoTocar: () => setParadaEscolhida(null) }}
+        />
+      )}
+
+      {trajeto && !paradaEscolhida && (
         <PainelLocalizacao
           situacao={situacao}
           maisProxima={maisProxima}
+          previsao={maisProxima && textoDaPrevisao(maisProxima.parada)}
           aoAtivar={() => void ativar()}
           aoVerNoMapa={verParadaMaisProxima}
         />
