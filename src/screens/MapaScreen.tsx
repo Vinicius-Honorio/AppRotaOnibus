@@ -2,12 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Polyline } from 'react-native-maps';
 
+import { Carregando } from '../components/Carregando';
+import { FaixaAviso } from '../components/FaixaAviso';
 import { MarcadorDesenhado } from '../components/MarcadorDesenhado';
 import { MarcadorOnibus } from '../components/MarcadorOnibus';
+import { MensagemErro } from '../components/MensagemErro';
 import { buscarLinha } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
 import type { Coordenada, Linha, LinhaDetalhada, Onibus, Sentido } from '../types/transporte';
 import { formatarHorario } from '../utils/formatarHorario';
+import { useSemConexao } from '../utils/useSemConexao';
 
 const INTERVALO_ATUALIZACAO_MS = 10_000;
 /** Um pouco menor que o intervalo, para uma animação terminar antes da próxima. */
@@ -37,9 +41,13 @@ function regiaoDosPontos(pontos: Coordenada[]) {
 
 export function MapaScreen({ linha, aoVoltar }: Props) {
   const [detalhes, setDetalhes] = useState<LinhaDetalhada | null>(null);
-  const [onibus, setOnibus] = useState<Onibus[]>([]);
+  const [erroLinha, setErroLinha] = useState<'falha' | 'nao-encontrada' | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const [onibus, setOnibus] = useState<Onibus[] | null>(null);
+  const [falhaOnibus, setFalhaOnibus] = useState(false);
   const [sentido, setSentido] = useState<Sentido>('ida');
   const [mapaPronto, setMapaPronto] = useState(false);
+  const semConexao = useSemConexao();
 
   useEffect(() => {
     const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -53,16 +61,37 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
     let ativo = true;
 
     async function carregarLinha() {
-      const encontrada = await buscarLinha(linha.id);
-      if (ativo) setDetalhes(encontrada);
-    }
-
-    async function atualizarOnibus() {
-      const encontrados = await buscarOnibusDaLinha(linha.id);
-      if (ativo) setOnibus(encontrados);
+      try {
+        const encontrada = await buscarLinha(linha.id);
+        if (!ativo) return;
+        setDetalhes(encontrada);
+        setErroLinha(encontrada ? null : 'nao-encontrada');
+      } catch {
+        if (ativo) setErroLinha('falha');
+      }
     }
 
     void carregarLinha();
+    return () => {
+      ativo = false;
+    };
+  }, [linha.id, tentativa]);
+
+  useEffect(() => {
+    let ativo = true;
+
+    async function atualizarOnibus() {
+      try {
+        const encontrados = await buscarOnibusDaLinha(linha.id);
+        if (!ativo) return;
+        setOnibus(encontrados);
+        setFalhaOnibus(false);
+      } catch {
+        // Mantém os ônibus já mostrados; a próxima atualização tenta de novo.
+        if (ativo) setFalhaOnibus(true);
+      }
+    }
+
     void atualizarOnibus();
     const intervalo = setInterval(() => void atualizarOnibus(), INTERVALO_ATUALIZACAO_MS);
 
@@ -72,13 +101,26 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
     };
   }, [linha.id]);
 
+  function tentarDeNovo() {
+    setErroLinha(null);
+    setTentativa((atual) => atual + 1);
+  }
+
   const regiaoInicial = useMemo(
     () => (detalhes ? regiaoDosPontos(detalhes.trajetos.flatMap(({ pontos }) => pontos)) : null),
     [detalhes],
   );
   const trajeto = detalhes?.trajetos.find((item) => item.sentido === sentido);
-  const onibusNoSentido = onibus.filter((item) => item.sentido === sentido);
+  const onibusNoSentido = (onibus ?? []).filter((item) => item.sentido === sentido);
   const ultimaPosicao = Math.max(...onibusNoSentido.map(({ atualizadoEm }) => atualizadoEm));
+
+  let resumoOnibus = `${onibusNoSentido.length} ônibus neste sentido`;
+  if (!onibus) resumoOnibus = falhaOnibus ? 'Ônibus indisponíveis' : 'Procurando ônibus…';
+
+  let aviso: string | null = null;
+  if (semConexao) aviso = 'Sem conexão com a internet. O mapa pode aparecer incompleto.';
+  else if (falhaOnibus) aviso = 'Não foi possível atualizar os ônibus. Tentando de novo…';
+  else if (onibus && onibusNoSentido.length === 0) aviso = 'Nenhum ônibus neste sentido agora.';
 
   return (
     <View style={styles.tela}>
@@ -97,7 +139,7 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
         </View>
         <View style={styles.descricao}>
           <Text style={styles.nome}>{linha.nome}</Text>
-          <Text style={styles.detalhe}>{onibusNoSentido.length} ônibus neste sentido</Text>
+          <Text style={styles.detalhe}>{resumoOnibus}</Text>
           {onibusNoSentido.length > 0 && (
             <Text style={styles.detalhe}>Última posição: {formatarHorario(ultimaPosicao)}</Text>
           )}
@@ -123,7 +165,27 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
         })}
       </View>
 
+      {aviso && !erroLinha && <FaixaAviso texto={aviso} />}
+
       <View style={styles.mapa}>
+        {!detalhes && !erroLinha && <Carregando texto="Carregando a linha…" />}
+
+        {erroLinha === 'falha' && (
+          <MensagemErro
+            mensagem="Não foi possível carregar esta linha."
+            textoBotao="Tentar de novo"
+            aoTocar={tentarDeNovo}
+          />
+        )}
+
+        {erroLinha === 'nao-encontrada' && (
+          <MensagemErro
+            mensagem="Esta linha não foi encontrada."
+            textoBotao="Voltar para a lista"
+            aoTocar={aoVoltar}
+          />
+        )}
+
         {regiaoInicial && trajeto && (
           <MapView
             style={styles.mapa}
