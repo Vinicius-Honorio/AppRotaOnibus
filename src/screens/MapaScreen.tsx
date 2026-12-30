@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Polyline } from 'react-native-maps';
 
@@ -7,15 +7,20 @@ import { FaixaAviso } from '../components/FaixaAviso';
 import { MarcadorDesenhado } from '../components/MarcadorDesenhado';
 import { MarcadorOnibus } from '../components/MarcadorOnibus';
 import { MensagemErro } from '../components/MensagemErro';
+import { PainelLocalizacao } from '../components/PainelLocalizacao';
 import { buscarLinha } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
 import type { Coordenada, Linha, LinhaDetalhada, Onibus, Sentido } from '../types/transporte';
 import { formatarHorario } from '../utils/formatarHorario';
+import { paradaMaisProxima } from '../utils/paradaMaisProxima';
+import { useMinhaLocalizacao } from '../utils/useMinhaLocalizacao';
 import { useSemConexao } from '../utils/useSemConexao';
 
 const INTERVALO_ATUALIZACAO_MS = 10_000;
 /** Um pouco menor que o intervalo, para uma animação terminar antes da próxima. */
 const DURACAO_MOVIMENTO_MS = 9_500;
+/** Evita aproximar demais quando os pontos estão quase juntos. */
+const ABERTURA_MINIMA_GRAUS = 0.005;
 
 type Props = {
   linha: Linha;
@@ -34,8 +39,8 @@ function regiaoDosPontos(pontos: Coordenada[]) {
   return {
     latitude: (norte + sul) / 2,
     longitude: (leste + oeste) / 2,
-    latitudeDelta: (norte - sul) * 1.2,
-    longitudeDelta: (leste - oeste) * 1.2,
+    latitudeDelta: Math.max((norte - sul) * 1.2, ABERTURA_MINIMA_GRAUS),
+    longitudeDelta: Math.max((leste - oeste) * 1.2, ABERTURA_MINIMA_GRAUS),
   };
 }
 
@@ -47,7 +52,9 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
   const [falhaOnibus, setFalhaOnibus] = useState(false);
   const [sentido, setSentido] = useState<Sentido>('ida');
   const [mapaPronto, setMapaPronto] = useState(false);
+  const mapa = useRef<MapView>(null);
   const semConexao = useSemConexao();
+  const { situacao, posicao, ativar } = useMinhaLocalizacao();
 
   useEffect(() => {
     const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -112,7 +119,19 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
   );
   const trajeto = detalhes?.trajetos.find((item) => item.sentido === sentido);
   const onibusNoSentido = (onibus ?? []).filter((item) => item.sentido === sentido);
+  const maisProxima = trajeto && posicao ? paradaMaisProxima(trajeto.paradas, posicao) : null;
   const ultimaPosicao = Math.max(...onibusNoSentido.map(({ atualizadoEm }) => atualizadoEm));
+
+  function verParadaMaisProxima() {
+    if (!posicao || !maisProxima) return;
+    // Uma folga maior que a da rota, para os dois pontos não ficarem colados na borda.
+    const regiao = regiaoDosPontos([posicao, maisProxima.parada]);
+    mapa.current?.animateToRegion({
+      ...regiao,
+      latitudeDelta: regiao.latitudeDelta * 1.3,
+      longitudeDelta: regiao.longitudeDelta * 1.3,
+    });
+  }
 
   let resumoOnibus = `${onibusNoSentido.length} ônibus neste sentido`;
   if (!onibus) resumoOnibus = falhaOnibus ? 'Ônibus indisponíveis' : 'Procurando ônibus…';
@@ -188,9 +207,12 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
 
         {regiaoInicial && trajeto && (
           <MapView
+            ref={mapa}
             style={styles.mapa}
             initialRegion={regiaoInicial}
             toolbarEnabled={false}
+            showsUserLocation={posicao !== null}
+            showsMyLocationButton={false}
             onMapReady={() => setMapaPronto(true)}
           >
             <Polyline
@@ -200,17 +222,28 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
               strokeWidth={5}
             />
 
-            {trajeto.paradas.map((parada, indice) => (
-              <MarcadorDesenhado
-                key={`${sentido}-${indice}-${parada.id}`}
-                coordinate={parada}
-                title={parada.nome}
-                anchor={{ x: 0.5, y: 0.5 }}
-                zIndex={1}
-              >
-                <View style={[styles.parada, { borderColor: linha.cor }]} />
-              </MarcadorDesenhado>
-            ))}
+            {trajeto.paradas.map((parada, indice) => {
+              const destacada = parada === maisProxima?.parada;
+              return (
+                <MarcadorDesenhado
+                  // A key recria o marcador, e a imagem dele, quando o destaque muda.
+                  key={`${sentido}-${indice}-${parada.id}-${destacada}`}
+                  coordinate={parada}
+                  title={parada.nome}
+                  description={destacada ? 'Parada mais próxima de você' : undefined}
+                  anchor={{ x: 0.5, y: 0.5 }}
+                  zIndex={1}
+                >
+                  <View
+                    style={[
+                      styles.parada,
+                      { borderColor: linha.cor },
+                      destacada && styles.paradaDestacada,
+                    ]}
+                  />
+                </MarcadorDesenhado>
+              );
+            })}
 
             {/* Animar um marcador antes de o mapa ficar pronto pode fechar o app no Android. */}
             {mapaPronto &&
@@ -220,6 +253,15 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
           </MapView>
         )}
       </View>
+
+      {trajeto && (
+        <PainelLocalizacao
+          situacao={situacao}
+          maisProxima={maisProxima}
+          aoAtivar={() => void ativar()}
+          aoVerNoMapa={verParadaMaisProxima}
+        />
+      )}
 
       <Text style={styles.fonte}>
         Simulação com posições gravadas · Dados: SMTR / Prefeitura do Rio (CC BY 4.0)
@@ -259,6 +301,7 @@ const styles = StyleSheet.create({
   sentidoTextoSelecionado: { color: '#fff' },
   mapa: { flex: 1 },
   parada: { width: 12, height: 12, borderRadius: 6, borderWidth: 3, backgroundColor: '#fff' },
+  paradaDestacada: { width: 24, height: 24, borderRadius: 12, borderWidth: 6 },
   fonte: {
     paddingHorizontal: 16,
     paddingTop: 8,
