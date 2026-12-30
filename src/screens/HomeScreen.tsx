@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Carregando } from '../components/Carregando';
+import { FaixaAviso } from '../components/FaixaAviso';
 import { MensagemErro } from '../components/MensagemErro';
+import { listarFavoritas, salvarFavoritas } from '../services/favoritasService';
 import { listarLinhas } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
 import type { Linha } from '../types/transporte';
@@ -19,12 +21,23 @@ async function contarOnibus(linhaId: string) {
   }
 }
 
+/** Sem conseguir ler as favoritas, a lista de linhas ainda é útil. */
+async function lerFavoritas() {
+  try {
+    return await listarFavoritas();
+  } catch {
+    return [];
+  }
+}
+
 type Props = {
   aoEscolherLinha: (linha: Linha) => void;
 };
 
 export function HomeScreen({ aoEscolherLinha }: Props) {
   const [linhas, setLinhas] = useState<LinhaComOnibus[] | null>(null);
+  const [favoritas, setFavoritas] = useState<string[]>([]);
+  const [falhaAoSalvar, setFalhaAoSalvar] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [busca, setBusca] = useState('');
@@ -34,14 +47,16 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
 
     async function carregar() {
       try {
-        const encontradas = await listarLinhas();
+        const [encontradas, salvas] = await Promise.all([listarLinhas(), lerFavoritas()]);
         const comOnibus = await Promise.all(
           encontradas.map(async (linha) => ({
             ...linha,
             quantidadeOnibus: await contarOnibus(linha.id),
           })),
         );
-        if (ativo) setLinhas(comOnibus);
+        if (!ativo) return;
+        setFavoritas(salvas);
+        setLinhas(comOnibus);
       } catch {
         if (ativo) setFalhou(true);
       }
@@ -58,7 +73,26 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
     setTentativa((atual) => atual + 1);
   }
 
-  const linhasEncontradas = filtrarLinhas(linhas ?? [], busca);
+  async function alternarFavorita(linhaId: string) {
+    const novas = favoritas.includes(linhaId)
+      ? favoritas.filter((id) => id !== linhaId)
+      : [...favoritas, linhaId];
+    setFavoritas(novas);
+
+    try {
+      await salvarFavoritas(novas);
+      setFalhaAoSalvar(false);
+    } catch {
+      setFalhaAoSalvar(true);
+    }
+  }
+
+  const filtradas = filtrarLinhas(linhas ?? [], busca);
+  // As favoritas vêm primeiro; dentro de cada grupo, a ordem original se mantém.
+  const linhasEncontradas = [
+    ...filtradas.filter(({ id }) => favoritas.includes(id)),
+    ...filtradas.filter(({ id }) => !favoritas.includes(id)),
+  ];
 
   return (
     <ScrollView
@@ -81,6 +115,10 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
         style={styles.busca}
       />
 
+      {falhaAoSalvar && (
+        <FaixaAviso texto="Não foi possível salvar suas favoritas neste aparelho." />
+      )}
+
       {!linhas && !falhou && <Carregando texto="Carregando linhas…" />}
 
       {falhou && (
@@ -99,27 +137,41 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
         </Text>
       )}
 
-      {linhasEncontradas.map((linha) => (
-        <Pressable
-          key={linha.id}
-          onPress={() => aoEscolherLinha(linha)}
-          accessibilityRole="button"
-          accessibilityHint="Abre o mapa da linha"
-          style={({ pressed }) => [styles.linha, pressed && styles.linhaPressionada]}
-        >
-          <View style={[styles.numero, { backgroundColor: linha.cor }]}>
-            <Text style={[styles.numeroTexto, { color: linha.corTexto }]}>{linha.numero}</Text>
+      {linhasEncontradas.map((linha) => {
+        const favorita = favoritas.includes(linha.id);
+        return (
+          <View key={linha.id} style={styles.item}>
+            <Pressable
+              onPress={() => aoEscolherLinha(linha)}
+              accessibilityRole="button"
+              accessibilityHint="Abre o mapa da linha"
+              style={({ pressed }) => [styles.linha, pressed && styles.pressionado]}
+            >
+              <View style={[styles.numero, { backgroundColor: linha.cor }]}>
+                <Text style={[styles.numeroTexto, { color: linha.corTexto }]}>{linha.numero}</Text>
+              </View>
+              <View style={styles.descricao}>
+                <Text style={styles.nome}>{linha.nome}</Text>
+                <Text style={styles.detalhe}>
+                  {linha.tipo}
+                  {linha.quantidadeOnibus !== null && ` · ${linha.quantidadeOnibus} ônibus agora`}
+                </Text>
+              </View>
+            </Pressable>
+            <Pressable
+              onPress={() => void alternarFavorita(linha.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Linha ${linha.numero} favorita`}
+              accessibilityState={{ selected: favorita }}
+              style={({ pressed }) => [styles.favorita, pressed && styles.pressionado]}
+            >
+              <Text style={[styles.estrela, favorita && styles.estrelaMarcada]}>
+                {favorita ? '★' : '☆'}
+              </Text>
+            </Pressable>
           </View>
-          <View style={styles.descricao}>
-            <Text style={styles.nome}>{linha.nome}</Text>
-            <Text style={styles.detalhe}>
-              {linha.tipo}
-              {linha.quantidadeOnibus !== null && ` · ${linha.quantidadeOnibus} ônibus agora`}
-            </Text>
-          </View>
-          <Text style={styles.abrir}>›</Text>
-        </Pressable>
-      ))}
+        );
+      })}
 
       <Text style={styles.fonte}>Dados: SMTR / Prefeitura do Rio (CC BY 4.0)</Text>
     </ScrollView>
@@ -141,15 +193,17 @@ const styles = StyleSheet.create({
     color: '#12324a',
   },
   vazio: { paddingVertical: 24, fontSize: 15, textAlign: 'center', color: '#4a5b68' },
-  linha: {
+  item: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#c5d0d8',
   },
-  linhaPressionada: { opacity: 0.6 },
-  abrir: { marginLeft: 8, fontSize: 24, color: '#4a5b68' },
+  linha: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 14 },
+  pressionado: { opacity: 0.6 },
+  favorita: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  estrela: { fontSize: 26, color: '#4a5b68' },
+  estrelaMarcada: { color: '#b26a00' },
   numero: { minWidth: 52, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
   numeroTexto: { fontSize: 18, fontWeight: '700' },
   descricao: { flex: 1, marginLeft: 14 },
