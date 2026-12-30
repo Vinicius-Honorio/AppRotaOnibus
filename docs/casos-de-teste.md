@@ -1,0 +1,266 @@
+# Casos de teste
+
+Comportamento esperado do app, escrito em BDD: **Dado** um contexto, **Quando** algo acontece, **Então** há um resultado.
+
+- Cada caso tem um código fixo (CT-01). O teste automatizado usa o mesmo código no nome.
+- **Automatizado** roda no computador, com mapa, GPS, rede e armazenamento simulados. **Manual** é feito no celular.
+- Todos os casos automatizados ainda estão por fazer.
+- Se o comportamento do app mudar, atualize o caso no mesmo PR.
+
+## Funcionalidade: Lista de linhas
+
+Como passageiro, quero encontrar minha linha para abrir o mapa dela.
+
+### CT-01: Ver as linhas disponíveis (automatizado)
+
+```gherkin
+Dado que existem as linhas 10, 35 e 60
+Quando abro o app
+Então vejo o número, o nome e o tipo de cada linha
+E vejo quantos ônibus cada uma tem agora
+```
+
+### CT-02: Buscar por número ou nome (automatizado)
+
+```gherkin
+Esquema do Cenário: busca de linhas
+  Dado que existem as linhas 10, 35 e 60
+  Quando busco por "<busca>"
+  Então vejo somente as linhas <linhas>
+
+  Exemplos:
+    | busca       | linhas  |
+    | 35          | 35      |
+    | GENTILEZA   | 60      |
+    | alvorada    | 10 e 35 |
+    | términal 60 | 60      |
+```
+
+### CT-03: Busca sem resultado (automatizado)
+
+```gherkin
+Dado que a lista de linhas foi carregada
+Quando busco por "999"
+Então não vejo nenhuma linha
+E vejo "Nenhuma linha encontrada para “999”."
+```
+
+### CT-04: Falha ao carregar as linhas (automatizado)
+
+```gherkin
+Dado que a consulta das linhas falha
+Quando abro o app
+Então vejo "Não foi possível carregar as linhas."
+Quando a consulta volta a funcionar
+E toco em "Tentar de novo"
+Então vejo as linhas
+```
+
+### CT-05: Falha só na contagem de ônibus (automatizado)
+
+```gherkin
+Dado que a consulta dos ônibus da linha 35 falha
+Quando abro o app
+Então vejo a linha 35 sem a quantidade de ônibus
+E vejo as outras linhas com a quantidade
+```
+
+## Funcionalidade: Linhas favoritas
+
+Como passageiro, quero fixar as linhas que mais uso para achá-las rápido.
+
+### CT-06: Marcar e desmarcar uma favorita (automatizado)
+
+```gherkin
+Dado que a lista mostra as linhas 10, 35 e 60, nessa ordem
+Quando toco na estrela da linha 60
+Então a ordem passa a ser 60, 10 e 35
+Quando toco de novo na estrela da linha 60
+Então a ordem volta a ser 10, 35 e 60
+```
+
+### CT-07: Favoritas continuam salvas (automatizado)
+
+```gherkin
+Dado que marquei a linha 60 como favorita
+Quando fecho o app e abro de novo
+Então a linha 60 aparece no topo, com a estrela marcada
+```
+
+### CT-08: Falha ao salvar a favorita (automatizado)
+
+```gherkin
+Dado que o aparelho não consegue salvar dados
+Quando toco na estrela da linha 60
+Então vejo "Não foi possível salvar suas favoritas neste aparelho."
+```
+
+## Funcionalidade: Mapa da linha
+
+Como passageiro, quero ver a rota e os ônibus para saber onde eles estão.
+
+### CT-09: Trocar o sentido (automatizado)
+
+```gherkin
+Dado que abri o mapa da linha 35 no sentido "Para Terminal Alvorada"
+Quando toco em "Para Terminal Paulo da Portela"
+Então vejo o trajeto, as paradas e os ônibus desse sentido
+E não vejo os ônibus do outro sentido
+```
+
+### CT-10: Falha ao atualizar os ônibus (automatizado)
+
+```gherkin
+Dado que o mapa já mostra os ônibus da linha
+Quando a próxima atualização falha
+Então os ônibus continuam no mapa
+E vejo "Não foi possível atualizar os ônibus. Tentando de novo…"
+Quando a atualização seguinte funciona
+Então o aviso desaparece
+```
+
+### CT-11: Linha não encontrada (automatizado)
+
+```gherkin
+Dado que a linha escolhida não existe mais
+Quando abro o mapa dela
+Então vejo "Esta linha não foi encontrada."
+Quando toco em "Voltar para a lista"
+Então volto para a lista de linhas
+```
+
+### CT-12: Sem internet (automatizado)
+
+```gherkin
+Dado que o aparelho está sem internet
+Quando abro o mapa de uma linha
+Então vejo "Sem conexão com a internet. O mapa pode aparecer incompleto."
+```
+
+### CT-13: Ônibus sem sinal (automatizado)
+
+```gherkin
+Esquema do Cenário: tempo desde a última posição
+  Dado que a última posição do ônibus foi há <tempo>
+  Quando consulto os ônibus da linha
+  Então o ônibus <resultado>
+
+  Exemplos:
+    | tempo                 | resultado   |
+    | 3 minutos             | aparece     |
+    | 3 minutos e 1 segundo | não aparece |
+```
+
+## Funcionalidade: Minha localização
+
+Como passageiro, quero saber qual parada está mais perto de mim.
+
+### CT-14: Ver a parada mais próxima (automatizado)
+
+```gherkin
+Dado que abri o mapa de uma linha
+Quando toco em "Usar localização"
+E permito o acesso
+Então vejo o nome da parada mais próxima no sentido escolhido
+E vejo a distância em linha reta
+```
+
+### CT-15: Negar a permissão (automatizado)
+
+```gherkin
+Cenário: o aparelho ainda permite perguntar
+  Dado que abri o mapa de uma linha
+  Quando toco em "Usar localização"
+  E nego o acesso
+  Então vejo "Sem permissão para usar sua localização."
+  E vejo o botão "Permitir"
+
+Cenário: o aparelho não permite mais perguntar
+  Dado que a permissão está bloqueada
+  Quando toco em "Usar localização"
+  Então vejo "Permita a localização nas configurações do aparelho."
+  Quando toco em "Configurações"
+  Então as configurações do app são abertas
+```
+
+### CT-16: Localização indisponível (automatizado)
+
+```gherkin
+Dado que permiti o acesso, mas a localização do aparelho está desligada
+Quando abro o mapa de uma linha
+Então vejo "Localização indisponível. Confira se ela está ligada no aparelho."
+Quando ligo a localização
+E toco em "Tentar de novo"
+Então vejo a parada mais próxima
+```
+
+## Funcionalidade: Previsão de chegada
+
+Como passageiro, quero saber quanto falta para o próximo ônibus.
+
+### CT-17: Ver a previsão de uma parada (automatizado)
+
+```gherkin
+Dado que a velocidade média da linha é 20 km/h
+E que o ônibus mais perto está a 2 km da parada, pelo trajeto
+E que a posição dele acabou de ser informada
+Quando toco na parada
+Então vejo "Próximo ônibus: cerca de 6 min"
+```
+
+### CT-18: Ignorar ônibus que não vão passar (automatizado)
+
+```gherkin
+Dado que um ônibus já passou da parada
+E que outro ônibus está no sentido contrário
+Quando toco na parada
+Então vejo "Nenhum ônibus a caminho agora."
+```
+
+### CT-19: Ônibus chegando (automatizado)
+
+```gherkin
+Dado que falta menos de 1 minuto para o ônibus chegar
+Quando toco na parada
+Então vejo "Próximo ônibus: chegando"
+```
+
+### CT-20: Sem previsão possível (automatizado)
+
+```gherkin
+Cenário: primeira parada
+  Quando toco na primeira parada do trajeto
+  Então vejo "A linha começa aqui: sem previsão de chegada."
+
+Cenário: falha ao atualizar
+  Dado que a atualização dos ônibus falhou
+  Quando toco em uma parada que não é a primeira
+  Então vejo "Previsão indisponível agora."
+```
+
+## Verificação no celular
+
+### CT-21: Desenho e movimento no mapa (manual)
+
+```gherkin
+Dado que abri o mapa de uma linha no celular
+Quando observo o mapa por 1 minuto
+Então a rota, as paradas e os ônibus aparecem completos
+E os ônibus deslizam até a nova posição, sem piscar
+```
+
+### CT-22: Localização e internet reais (manual)
+
+```gherkin
+Cenário: permissão
+  Dado que o app ainda não tem permissão de localização
+  Quando toco em "Usar localização" e permito o acesso
+  Então minha posição aparece no lugar certo do mapa
+
+Cenário: modo avião
+  Dado que abri o mapa de uma linha
+  Quando ligo o modo avião
+  Então vejo o aviso de falta de internet
+  Quando desligo o modo avião
+  Então o aviso desaparece
+```
