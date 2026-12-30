@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Marker, type MapMarkerProps } from 'react-native-maps';
+import { useEffect, useState, type Ref } from 'react';
+import { Marker, type MapMarker, type MapMarkerProps } from 'react-native-maps';
 
 const TEMPO_PARA_DESENHAR_MS = 1000;
+
+type Props = Omit<MapMarkerProps, 'tracksViewChanges'> & {
+  ref?: Ref<MapMarker>;
+};
 
 /**
  * Marcador cujo ícone é feito com Views.
@@ -10,7 +14,7 @@ const TEMPO_PARA_DESENHAR_MS = 1000;
  * incompleta. Por isso o marcador acompanha o desenho no início e só depois para,
  * o que gera a imagem final e evita o custo de redesenhar sempre.
  */
-export function MarcadorDesenhado(props: Omit<MapMarkerProps, 'tracksViewChanges'>) {
+export function MarcadorDesenhado(props: Props) {
   const [desenhando, setDesenhando] = useState(true);
 
   useEffect(() => {
