@@ -1,14 +1,17 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Polyline } from 'react-native-maps';
 
-import { IconeOnibus } from '../components/IconeOnibus';
 import { MarcadorDesenhado } from '../components/MarcadorDesenhado';
+import { MarcadorOnibus } from '../components/MarcadorOnibus';
 import { buscarLinha } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
 import type { Coordenada, Linha, LinhaDetalhada, Onibus, Sentido } from '../types/transporte';
+import { formatarHorario } from '../utils/formatarHorario';
 
-const INTERVALO_ATUALIZACAO_MS = 5000;
+const INTERVALO_ATUALIZACAO_MS = 10_000;
+/** Um pouco menor que o intervalo, para uma animação terminar antes da próxima. */
+const DURACAO_MOVIMENTO_MS = 9_500;
 
 type Props = {
   linha: Linha;
@@ -36,6 +39,7 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
   const [detalhes, setDetalhes] = useState<LinhaDetalhada | null>(null);
   const [onibus, setOnibus] = useState<Onibus[]>([]);
   const [sentido, setSentido] = useState<Sentido>('ida');
+  const [mapaPronto, setMapaPronto] = useState(false);
 
   useEffect(() => {
     const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -74,6 +78,7 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
   );
   const trajeto = detalhes?.trajetos.find((item) => item.sentido === sentido);
   const onibusNoSentido = onibus.filter((item) => item.sentido === sentido);
+  const ultimaPosicao = Math.max(...onibusNoSentido.map(({ atualizadoEm }) => atualizadoEm));
 
   return (
     <View style={styles.tela}>
@@ -93,6 +98,9 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
         <View style={styles.descricao}>
           <Text style={styles.nome}>{linha.nome}</Text>
           <Text style={styles.detalhe}>{onibusNoSentido.length} ônibus neste sentido</Text>
+          {onibusNoSentido.length > 0 && (
+            <Text style={styles.detalhe}>Última posição: {formatarHorario(ultimaPosicao)}</Text>
+          )}
         </View>
       </View>
 
@@ -117,7 +125,12 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
 
       <View style={styles.mapa}>
         {regiaoInicial && trajeto && (
-          <MapView style={styles.mapa} initialRegion={regiaoInicial} toolbarEnabled={false}>
+          <MapView
+            style={styles.mapa}
+            initialRegion={regiaoInicial}
+            toolbarEnabled={false}
+            onMapReady={() => setMapaPronto(true)}
+          >
             <Polyline
               key={sentido}
               coordinates={trajeto.pontos}
@@ -137,39 +150,11 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
               </MarcadorDesenhado>
             ))}
 
-            {onibusNoSentido.map((item) => {
-              const paraEsquerda = (item.direcaoGraus ?? 0) > 180;
-              return (
-                <Fragment key={item.id}>
-                  {/* A seta gira em um marcador separado para o ônibus ficar sempre em pé. */}
-                  {item.direcaoGraus !== null && (
-                    <MarcadorDesenhado
-                      coordinate={item}
-                      anchor={{ x: 0.5, y: 0.5 }}
-                      flat
-                      rotation={item.direcaoGraus}
-                      zIndex={2}
-                      tappable={false}
-                    >
-                      <View style={styles.direcao}>
-                        <View style={styles.seta} />
-                      </View>
-                    </MarcadorDesenhado>
-                  )}
-                  <MarcadorDesenhado
-                    // A key recria o marcador, e a imagem dele, quando o ônibus vira de lado.
-                    key={paraEsquerda ? 'esquerda' : 'direita'}
-                    coordinate={item}
-                    title={`Ônibus ${item.id}`}
-                    description={`${item.velocidadeKmH} km/h`}
-                    anchor={{ x: 0.5, y: 0.5 }}
-                    zIndex={3}
-                  >
-                    <IconeOnibus paraEsquerda={paraEsquerda} />
-                  </MarcadorDesenhado>
-                </Fragment>
-              );
-            })}
+            {/* Animar um marcador antes de o mapa ficar pronto pode fechar o app no Android. */}
+            {mapaPronto &&
+              onibusNoSentido.map((item) => (
+                <MarcadorOnibus key={item.id} onibus={item} duracaoMs={DURACAO_MOVIMENTO_MS} />
+              ))}
           </MapView>
         )}
       </View>
@@ -212,17 +197,6 @@ const styles = StyleSheet.create({
   sentidoTextoSelecionado: { color: '#fff' },
   mapa: { flex: 1 },
   parada: { width: 12, height: 12, borderRadius: 6, borderWidth: 3, backgroundColor: '#fff' },
-  direcao: { width: 80, height: 80, alignItems: 'center' },
-  seta: {
-    width: 0,
-    height: 0,
-    borderLeftWidth: 5,
-    borderRightWidth: 5,
-    borderBottomWidth: 14,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderBottomColor: '#12324a',
-  },
   fonte: {
     paddingHorizontal: 16,
     paddingTop: 8,
