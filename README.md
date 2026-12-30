@@ -22,4 +22,4 @@ Cada feature é feita em uma branch própria (`feature/nome`), criada a partir d
 2. Inicie o projeto: `npm start`
 3. No Android, abra o app Expo Go e leia o QR code. O celular e o computador precisam estar na mesma rede Wi-Fi.
 
-Verificações: `npm run typecheck` e `npm run lint`.
+Verificações: `npm run typecheck`, `npm run lint` e `npm test`. O GitHub Actions roda as três em cada PR.
