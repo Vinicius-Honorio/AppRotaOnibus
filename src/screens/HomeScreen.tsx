@@ -1,37 +1,64 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Carregando } from '../components/Carregando';
+import { MensagemErro } from '../components/MensagemErro';
 import { listarLinhas } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
 import type { Linha } from '../types/transporte';
 import { filtrarLinhas } from '../utils/filtrarLinhas';
 
-type LinhaComOnibus = Linha & { quantidadeOnibus: number };
+/** A quantidade é nula quando não foi possível consultar os ônibus da linha. */
+type LinhaComOnibus = Linha & { quantidadeOnibus: number | null };
+
+async function contarOnibus(linhaId: string) {
+  try {
+    return (await buscarOnibusDaLinha(linhaId)).length;
+  } catch {
+    return null;
+  }
+}
 
 type Props = {
   aoEscolherLinha: (linha: Linha) => void;
 };
 
 export function HomeScreen({ aoEscolherLinha }: Props) {
-  const [linhas, setLinhas] = useState<LinhaComOnibus[]>([]);
+  const [linhas, setLinhas] = useState<LinhaComOnibus[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [busca, setBusca] = useState('');
 
   useEffect(() => {
+    let ativo = true;
+
     async function carregar() {
-      const encontradas = await listarLinhas();
-      const comOnibus = await Promise.all(
-        encontradas.map(async (linha) => ({
-          ...linha,
-          quantidadeOnibus: (await buscarOnibusDaLinha(linha.id)).length,
-        })),
-      );
-      setLinhas(comOnibus);
+      try {
+        const encontradas = await listarLinhas();
+        const comOnibus = await Promise.all(
+          encontradas.map(async (linha) => ({
+            ...linha,
+            quantidadeOnibus: await contarOnibus(linha.id),
+          })),
+        );
+        if (ativo) setLinhas(comOnibus);
+      } catch {
+        if (ativo) setFalhou(true);
+      }
     }
 
     void carregar();
-  }, []);
+    return () => {
+      ativo = false;
+    };
+  }, [tentativa]);
 
-  const linhasEncontradas = filtrarLinhas(linhas, busca);
+  function tentarDeNovo() {
+    setFalhou(false);
+    setTentativa((atual) => atual + 1);
+  }
+
+  const linhasEncontradas = filtrarLinhas(linhas ?? [], busca);
 
   return (
     <ScrollView
@@ -54,9 +81,21 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
         style={styles.busca}
       />
 
-      {linhas.length > 0 && linhasEncontradas.length === 0 && (
+      {!linhas && !falhou && <Carregando texto="Carregando linhas…" />}
+
+      {falhou && (
+        <MensagemErro
+          mensagem="Não foi possível carregar as linhas."
+          textoBotao="Tentar de novo"
+          aoTocar={tentarDeNovo}
+        />
+      )}
+
+      {linhas && linhasEncontradas.length === 0 && (
         <Text style={styles.vazio} accessibilityLiveRegion="polite">
-          Nenhuma linha encontrada para “{busca.trim()}”.
+          {linhas.length === 0
+            ? 'Nenhuma linha disponível no momento.'
+            : `Nenhuma linha encontrada para “${busca.trim()}”.`}
         </Text>
       )}
 
@@ -74,7 +113,8 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
           <View style={styles.descricao}>
             <Text style={styles.nome}>{linha.nome}</Text>
             <Text style={styles.detalhe}>
-              {linha.tipo} · {linha.quantidadeOnibus} ônibus agora
+              {linha.tipo}
+              {linha.quantidadeOnibus !== null && ` · ${linha.quantidadeOnibus} ônibus agora`}
             </Text>
           </View>
           <Text style={styles.abrir}>›</Text>
