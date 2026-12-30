@@ -5,4 +5,6 @@
 
 Da gravação foram retirados as placas, os veículos sem linha, as posições antigas e as que estavam a mais de 300 metros do trajeto.
 
+A `velocidadeMediaKmH` de cada linha foi calculada com essa mesma gravação (distância percorrida no trajeto dividida pelo tempo, com as paradas) e serve para estimar a chegada dos ônibus.
+
 Fonte: Secretaria Municipal de Transportes (SMTR), Prefeitura do Rio de Janeiro. Licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt-br).
