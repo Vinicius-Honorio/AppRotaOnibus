@@ -4,7 +4,7 @@ Comportamento esperado do app, escrito em BDD: **Dado** um contexto, **Quando** 
 
 - Cada caso tem um código fixo (CT-01). O teste automatizado usa o mesmo código no nome.
 - **Automatizado** roda no computador, com mapa, GPS, rede e armazenamento simulados. **Manual** é feito no celular.
-- Já automatizados, na pasta `testes/`: CT-01 a CT-16.
+- Já automatizados, na pasta `testes/`: CT-01 a CT-20 e CT-23 a CT-27.
 - Se o comportamento do app mudar, atualize o caso no mesmo PR.
 
 ## Funcionalidade: Lista de linhas
@@ -151,6 +151,40 @@ Esquema do Cenário: tempo desde a última posição
     | 3 minutos e 1 segundo | não aparece |
 ```
 
+### CT-23: Falha ao carregar a linha (automatizado)
+
+```gherkin
+Dado que a consulta da linha falha
+Quando abro o mapa dela
+Então vejo "Não foi possível carregar esta linha."
+Quando a consulta volta a funcionar
+E toco em "Tentar de novo"
+Então vejo o mapa da linha
+```
+
+### CT-24: Botão voltar do Android (automatizado)
+
+```gherkin
+Dado que abri o mapa de uma linha
+Quando uso o botão voltar do Android
+Então volto para a lista de linhas
+E o app continua aberto
+```
+
+### CT-25: Movimento do ônibus (automatizado)
+
+```gherkin
+Esquema do Cenário: distância até a nova posição
+  Dado que o mapa mostra um ônibus
+  Quando ele informa uma posição a <distancia> da anterior
+  Então o marcador <resultado>
+
+  Exemplos:
+    | distancia  | resultado                  |
+    | 500 metros | desliza até a nova posição   |
+    | 2 km       | pula direto para ela       |
+```
+
 ## Funcionalidade: Minha localização
 
 Como passageiro, quero saber qual parada está mais perto de mim.
@@ -192,6 +226,14 @@ Então vejo "Localização indisponível. Confira se ela está ligada no aparelh
 Quando ligo a localização
 E toco em "Tentar de novo"
 Então vejo a parada mais próxima
+```
+
+### CT-26: Ver no mapa a parada mais próxima (automatizado)
+
+```gherkin
+Dado que o app mostra a parada mais próxima de mim
+Quando toco em "Ver no mapa"
+Então o mapa se aproxima e mostra a minha posição e a parada
 ```
 
 ## Funcionalidade: Previsão de chegada
@@ -236,6 +278,15 @@ Cenário: falha ao atualizar
   Dado que a atualização dos ônibus falhou
   Quando toco em uma parada que não é a primeira
   Então vejo "Previsão indisponível agora."
+```
+
+### CT-27: Fechar a parada escolhida (automatizado)
+
+```gherkin
+Dado que toquei em uma parada e vejo a previsão dela
+Quando toco em "Fechar"
+Então a previsão desaparece
+E volto a ver o painel de localização
 ```
 
 ## Verificação no celular
