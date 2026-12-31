@@ -4,7 +4,7 @@ Comportamento esperado do app, escrito em BDD: **Dado** um contexto, **Quando** 
 
 - Cada caso tem um código fixo (CT-01). O teste automatizado usa o mesmo código no nome.
 - **Automatizado** roda no computador, com mapa, GPS, rede e armazenamento simulados. **Manual** é feito no celular.
-- Todos os casos automatizados ainda estão por fazer.
+- Já automatizados, na pasta `testes/`: CT-01 a CT-05.
 - Se o comportamento do app mudar, atualize o caso no mesmo PR.
 
 ## Funcionalidade: Lista de linhas
