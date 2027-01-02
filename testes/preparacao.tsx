@@ -18,3 +18,9 @@ jest.mock('expo-location', () => ({
   requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true })),
   watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
 }));
+
+// Por padrão, a pessoa já viu o passo a passo e o app abre direto na lista.
+jest.mock('../src/services/passoAPassoService', () => ({
+  passoAPassoJaVisto: async () => true,
+  marcarPassoAPassoComoVisto: async () => {},
+}));

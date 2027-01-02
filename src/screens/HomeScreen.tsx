@@ -41,9 +41,10 @@ function descreverLinha({ numero, nome, tipo, quantidadeOnibus }: LinhaComOnibus
 
 type Props = {
   aoEscolherLinha: (linha: Linha) => void;
+  aoPedirAjuda: () => void;
 };
 
-export function HomeScreen({ aoEscolherLinha }: Props) {
+export function HomeScreen({ aoEscolherLinha, aoPedirAjuda }: Props) {
   const [linhas, setLinhas] = useState<LinhaComOnibus[] | null>(null);
   const [favoritas, setFavoritas] = useState<string[]>([]);
   const [falhaAoSalvar, setFalhaAoSalvar] = useState(false);
@@ -114,6 +115,15 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
         <Text style={styles.titulo} accessibilityRole="header">
           Rota de Ônibus
         </Text>
+        <Pressable
+          onPress={aoPedirAjuda}
+          accessibilityRole="button"
+          accessibilityLabel="Ajuda"
+          accessibilityHint="Mostra como usar o app"
+          style={({ pressed }) => [styles.ajuda, pressed && styles.pressionado]}
+        >
+          <Text style={styles.ajudaTexto}>?</Text>
+        </Pressable>
       </View>
       <Text style={styles.aviso} accessibilityLabel="Simulação com posições gravadas do BRT do Rio">
         Simulação · BRT do Rio
@@ -223,6 +233,15 @@ const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: CORES.fundo },
   conteudo: { paddingHorizontal: 16, paddingTop: 72, paddingBottom: 48 },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  ajuda: {
+    width: TOQUE_MINIMO,
+    height: TOQUE_MINIMO,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: TOQUE_MINIMO / 2,
+    backgroundColor: CORES.destaque,
+  },
+  ajudaTexto: { fontSize: 30, fontWeight: '800', color: CORES.texto },
   titulo: { flex: 1, fontSize: 28, fontWeight: '700', color: CORES.texto },
   aviso: { marginTop: 4, marginBottom: 20, fontSize: TEXTO.pequeno, color: CORES.textoSuave },
   busca: {
