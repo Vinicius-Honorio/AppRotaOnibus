@@ -102,9 +102,10 @@ Como passageiro, quero ver a rota e os ônibus para saber onde eles estão.
 ### CT-09: Trocar o sentido (automatizado)
 
 ```gherkin
-Dado que abri o mapa da linha 35 no sentido "Para Terminal Alvorada"
-Quando toco em "Para Terminal Paulo da Portela"
+Dado que abri o mapa da linha 35 no sentido "Terminal Alvorada"
+Quando toco em "Terminal Paulo da Portela"
 Então vejo o trajeto, as paradas e os ônibus desse sentido
+E vejo o desenho de um ônibus com a quantidade nesse sentido
 E não vejo os ônibus do outro sentido
 ```
 
@@ -214,10 +215,11 @@ Como passageiro, quero saber qual parada está mais perto de mim.
 
 ```gherkin
 Dado que abri o mapa de uma linha
-Quando toco em "Usar localização"
+Quando toco em "Perto de mim"
 E permito o acesso
 Então vejo o nome da parada mais próxima no sentido escolhido
-E vejo a distância em linha reta
+E vejo a distância até ela, como "500 m"
+E o leitor de tela informa que a distância é em linha reta
 ```
 
 ### CT-15: Negar a permissão (automatizado)
@@ -225,15 +227,17 @@ E vejo a distância em linha reta
 ```gherkin
 Cenário: o aparelho ainda permite perguntar
   Dado que abri o mapa de uma linha
-  Quando toco em "Usar localização"
+  Quando toco em "Perto de mim"
   E nego o acesso
-  Então vejo "Sem permissão para usar sua localização."
+  Então vejo "Sem permissão"
+  E o leitor de tela lê "Sem permissão para usar sua localização."
   E vejo o botão "Permitir"
 
 Cenário: o aparelho não permite mais perguntar
   Dado que a permissão está bloqueada
-  Quando toco em "Usar localização"
-  Então vejo "Permita a localização nas configurações do aparelho."
+  Quando toco em "Perto de mim"
+  Então vejo "Permita a localização"
+  E o leitor de tela lê "Permita a localização nas configurações do aparelho."
   Quando toco em "Configurações"
   Então as configurações do app são abertas
 ```
@@ -243,7 +247,8 @@ Cenário: o aparelho não permite mais perguntar
 ```gherkin
 Dado que permiti o acesso, mas a localização do aparelho está desligada
 Quando abro o mapa de uma linha
-Então vejo "Localização indisponível. Confira se ela está ligada no aparelho."
+Então vejo "Ligue a localização"
+E o leitor de tela lê "Localização indisponível. Confira se ela está ligada no aparelho."
 Quando ligo a localização
 E toco em "Tentar de novo"
 Então vejo a parada mais próxima
@@ -253,7 +258,7 @@ Então vejo a parada mais próxima
 
 ```gherkin
 Dado que o app mostra a parada mais próxima de mim
-Quando toco em "Ver no mapa"
+Quando toco em "Mapa"
 Então o mapa se aproxima e mostra a minha posição e a parada
 ```
 
@@ -268,7 +273,8 @@ Dado que a velocidade média da linha é 20 km/h
 E que o ônibus mais perto está a 2 km da parada, pelo trajeto
 E que a posição dele acabou de ser informada
 Quando toco na parada
-Então vejo "Próximo ônibus: cerca de 6 min"
+Então vejo "6 min" bem grande, ao lado do desenho de um ônibus
+E o leitor de tela lê "Próximo ônibus: cerca de 6 min"
 ```
 
 ### CT-18: Ignorar ônibus que não vão passar (automatizado)
@@ -277,7 +283,8 @@ Então vejo "Próximo ônibus: cerca de 6 min"
 Dado que um ônibus já passou da parada
 E que outro ônibus está no sentido contrário
 Quando toco na parada
-Então vejo "Nenhum ônibus a caminho agora."
+Então vejo "Nenhum a caminho"
+E o leitor de tela lê "Nenhum ônibus a caminho agora."
 ```
 
 ### CT-19: Ônibus chegando (automatizado)
@@ -285,7 +292,8 @@ Então vejo "Nenhum ônibus a caminho agora."
 ```gherkin
 Dado que falta menos de 1 minuto para o ônibus chegar
 Quando toco na parada
-Então vejo "Próximo ônibus: chegando"
+Então vejo "Chegando" bem grande
+E o leitor de tela lê "Próximo ônibus: chegando"
 ```
 
 ### CT-20: Sem previsão possível (automatizado)
@@ -293,12 +301,14 @@ Então vejo "Próximo ônibus: chegando"
 ```gherkin
 Cenário: primeira parada
   Quando toco na primeira parada do trajeto
-  Então vejo "A linha começa aqui: sem previsão de chegada."
+  Então vejo "Começa aqui"
+  E o leitor de tela lê "A linha começa aqui: sem previsão de chegada."
 
 Cenário: falha ao atualizar
   Dado que a atualização dos ônibus falhou
   Quando toco em uma parada que não é a primeira
-  Então vejo "Previsão indisponível agora."
+  Então vejo "Sem previsão"
+  E o leitor de tela lê "Previsão indisponível agora."
 ```
 
 ### CT-27: Fechar a parada escolhida (automatizado)
@@ -326,7 +336,7 @@ E os ônibus deslizam até a nova posição, sem piscar
 ```gherkin
 Cenário: permissão
   Dado que o app ainda não tem permissão de localização
-  Quando toco em "Usar localização" e permito o acesso
+  Quando toco em "Perto de mim" e permito o acesso
   Então minha posição aparece no lugar certo do mapa
 
 Cenário: modo avião
