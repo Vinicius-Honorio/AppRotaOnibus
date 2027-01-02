@@ -1,25 +1,47 @@
 import type { Parada } from '../types/transporte';
 import { formatarDistancia } from '../utils/formatarDistancia';
 import type { SituacaoLocalizacao } from '../utils/useMinhaLocalizacao';
+import type { NomeIcone } from './Icone';
 import { Painel, type Previsao } from './Painel';
 
-const TEXTOS: Record<
+const AVISOS: Record<
   Exclude<SituacaoLocalizacao, 'ligada'>,
-  { texto: string; botao: string | null }
+  {
+    icone: NomeIcone;
+    titulo: string;
+    /** Frase para o leitor de tela. */
+    completo: string;
+    botao?: { icone: NomeIcone; texto: string };
+  }
 > = {
   desligada: {
-    texto: 'Toque em uma parada para ver a previsão ou descubra a mais próxima.',
-    botao: 'Usar localização',
+    icone: 'parada',
+    titulo: 'Toque em uma parada',
+    completo: 'Toque em uma parada para ver a previsão ou descubra a mais próxima.',
+    botao: { icone: 'localizacao', texto: 'Perto de mim' },
   },
-  procurando: { texto: 'Procurando sua localização…', botao: null },
-  negada: { texto: 'Sem permissão para usar sua localização.', botao: 'Permitir' },
+  procurando: {
+    icone: 'localizacao',
+    titulo: 'Procurando…',
+    completo: 'Procurando sua localização…',
+  },
+  negada: {
+    icone: 'localizacao',
+    titulo: 'Sem permissão',
+    completo: 'Sem permissão para usar sua localização.',
+    botao: { icone: 'certo', texto: 'Permitir' },
+  },
   bloqueada: {
-    texto: 'Permita a localização nas configurações do aparelho.',
-    botao: 'Configurações',
+    icone: 'localizacao',
+    titulo: 'Permita a localização',
+    completo: 'Permita a localização nas configurações do aparelho.',
+    botao: { icone: 'configuracoes', texto: 'Configurações' },
   },
   indisponivel: {
-    texto: 'Localização indisponível. Confira se ela está ligada no aparelho.',
-    botao: 'Tentar de novo',
+    icone: 'alerta',
+    titulo: 'Ligue a localização',
+    completo: 'Localização indisponível. Confira se ela está ligada no aparelho.',
+    botao: { icone: 'tentar', texto: 'Tentar de novo' },
   },
 };
 
@@ -41,13 +63,13 @@ export function PainelLocalizacao({
   aoVerNoMapa,
 }: Props) {
   if (situacao !== 'ligada') {
-    const { texto, botao } = TEXTOS[situacao];
+    const { icone, titulo, completo, botao } = AVISOS[situacao];
     return (
       <Painel
-        icone="localizacao"
-        titulo={texto}
-        descricao={texto}
-        botao={botao ? { icone: 'localizacao', texto: botao, aoTocar: aoAtivar } : undefined}
+        icone={icone}
+        titulo={titulo}
+        descricao={completo}
+        botao={botao && { ...botao, aoTocar: aoAtivar }}
       />
     );
   }
