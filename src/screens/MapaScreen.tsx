@@ -21,7 +21,7 @@ import { FaixaAviso } from '../components/FaixaAviso';
 import { Icone, type NomeIcone } from '../components/Icone';
 import { MarcadorOnibus } from '../components/MarcadorOnibus';
 import { MensagemErro } from '../components/MensagemErro';
-import { Painel } from '../components/Painel';
+import { Painel, type Previsao } from '../components/Painel';
 import { PainelLocalizacao } from '../components/PainelLocalizacao';
 import { buscarLinha } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
@@ -165,17 +165,46 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
     setParadaEscolhida(tocada.parada);
   }
 
-  function textoDaPrevisao(parada: Parada) {
+  function previsaoNaParada(parada: Parada): Previsao | null {
     if (!detalhes || !trajeto) return null;
-    if (parada === trajeto.paradas[0]) return 'A linha começa aqui: sem previsão de chegada.';
+    if (parada === trajeto.paradas[0]) {
+      return {
+        icone: 'onibus',
+        curto: 'Começa aqui',
+        completo: 'A linha começa aqui: sem previsão de chegada.',
+      };
+    }
     // Com posições velhas, a conta diria que o ônibus está chegando mesmo sem saber.
-    if (falhaOnibus) return 'Previsão indisponível agora.';
-    if (!onibus) return 'Calculando previsão…';
+    if (falhaOnibus) {
+      return { icone: 'alerta', curto: 'Sem previsão', completo: 'Previsão indisponível agora.' };
+    }
+    if (!onibus) {
+      return { icone: 'relogio', curto: 'Calculando…', completo: 'Calculando previsão…' };
+    }
 
     const minutos = preverChegada(detalhes, trajeto, parada, onibus, consultadoEm);
-    if (minutos === null) return 'Nenhum ônibus a caminho agora.';
-    if (minutos < 1) return 'Próximo ônibus: chegando';
-    return `Próximo ônibus: cerca de ${Math.round(minutos)} min`;
+    if (minutos === null) {
+      return {
+        icone: 'onibus',
+        curto: 'Nenhum a caminho',
+        completo: 'Nenhum ônibus a caminho agora.',
+      };
+    }
+    if (minutos < 1) {
+      return {
+        icone: 'onibus',
+        curto: 'Chegando',
+        completo: 'Próximo ônibus: chegando',
+        destaque: true,
+      };
+    }
+    const arredondado = Math.round(minutos);
+    return {
+      icone: 'onibus',
+      curto: `${arredondado} min`,
+      completo: `Próximo ônibus: cerca de ${arredondado} min`,
+      destaque: true,
+    };
   }
 
   function verParadaMaisProxima() {
@@ -185,6 +214,8 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
       duration: 500,
     });
   }
+
+  const previsaoEscolhida = paradaEscolhida && previsaoNaParada(paradaEscolhida);
 
   // A tela mostra só o essencial; o leitor de tela recebe a frase completa.
   let resumoOnibus = {
@@ -359,21 +390,27 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
 
       {paradaEscolhida && (
         <Painel
-          rotulo="Parada escolhida"
+          icone="parada"
           titulo={paradaEscolhida.nome}
-          detalhes={[textoDaPrevisao(paradaEscolhida) ?? '']}
-          botao={{ texto: 'Fechar', aoTocar: fecharEscolha }}
+          previsao={previsaoEscolhida}
+          descricao={[
+            `Parada escolhida: ${paradaEscolhida.nome}`,
+            ...(previsaoEscolhida ? [previsaoEscolhida.completo] : []),
+          ].join('. ')}
+          botao={{ icone: 'fechar', texto: 'Fechar', aoTocar: fecharEscolha }}
         />
       )}
 
       {onibusEscolhido && (
         <Painel
-          rotulo="Ônibus escolhido"
+          icone="onibus"
           titulo={`Ônibus ${onibusEscolhido.id}`}
           detalhes={[
-            `${onibusEscolhido.velocidadeKmH} km/h · posição das ${formatarHorario(onibusEscolhido.atualizadoEm)}`,
+            { texto: `${onibusEscolhido.velocidadeKmH} km/h` },
+            { icone: 'relogio', texto: formatarHorario(onibusEscolhido.atualizadoEm) },
           ]}
-          botao={{ texto: 'Fechar', aoTocar: fecharEscolha }}
+          descricao={`Ônibus escolhido: ${onibusEscolhido.id}. ${onibusEscolhido.velocidadeKmH} km/h. Posição das ${formatarHorario(onibusEscolhido.atualizadoEm)}`}
+          botao={{ icone: 'fechar', texto: 'Fechar', aoTocar: fecharEscolha }}
         />
       )}
 
@@ -381,7 +418,7 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
         <PainelLocalizacao
           situacao={situacao}
           maisProxima={maisProxima}
-          previsao={maisProxima && textoDaPrevisao(maisProxima.parada)}
+          previsao={maisProxima && previsaoNaParada(maisProxima.parada)}
           aoAtivar={() => void ativar()}
           aoVerNoMapa={verParadaMaisProxima}
         />

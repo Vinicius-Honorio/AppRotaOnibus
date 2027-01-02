@@ -1,7 +1,7 @@
 import type { Parada } from '../types/transporte';
 import { formatarDistancia } from '../utils/formatarDistancia';
 import type { SituacaoLocalizacao } from '../utils/useMinhaLocalizacao';
-import { Painel } from './Painel';
+import { Painel, type Previsao } from './Painel';
 
 const TEXTOS: Record<
   Exclude<SituacaoLocalizacao, 'ligada'>,
@@ -27,7 +27,7 @@ type Props = {
   situacao: SituacaoLocalizacao;
   maisProxima: { parada: Parada; distancia: number } | null;
   /** Previsão de chegada na parada mais próxima. */
-  previsao: string | null;
+  previsao: Previsao | null;
   aoAtivar: () => void;
   aoVerNoMapa: () => void;
 };
@@ -43,19 +43,36 @@ export function PainelLocalizacao({
   if (situacao !== 'ligada') {
     const { texto, botao } = TEXTOS[situacao];
     return (
-      <Painel detalhes={[texto]} botao={botao ? { texto: botao, aoTocar: aoAtivar } : undefined} />
+      <Painel
+        icone="localizacao"
+        titulo={texto}
+        descricao={texto}
+        botao={botao ? { icone: 'localizacao', texto: botao, aoTocar: aoAtivar } : undefined}
+      />
     );
   }
 
   if (!maisProxima) return null;
 
-  const distancia = `${formatarDistancia(maisProxima.distancia)} em linha reta`;
+  const { nome } = maisProxima.parada;
+  const distancia = formatarDistancia(maisProxima.distancia);
   return (
     <Painel
-      rotulo="Parada mais próxima"
-      titulo={maisProxima.parada.nome}
-      detalhes={previsao ? [distancia, previsao] : [distancia]}
-      botao={{ texto: 'Ver no mapa', aoTocar: aoVerNoMapa }}
+      icone="parada"
+      titulo={nome}
+      detalhes={[{ icone: 'localizacao', texto: distancia }]}
+      previsao={previsao}
+      descricao={[
+        `Parada mais próxima: ${nome}`,
+        `${distancia} em linha reta`,
+        ...(previsao ? [previsao.completo] : []),
+      ].join('. ')}
+      botao={{
+        icone: 'mapa',
+        texto: 'Mapa',
+        descricao: 'Ver no mapa',
+        aoTocar: aoVerNoMapa,
+      }}
     />
   );
 }
