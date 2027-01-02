@@ -1,70 +1,47 @@
-import { useState } from 'react';
+import { Marker } from '@maplibre/maplibre-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { Onibus } from '../types/transporte';
-import { formatarHorario } from '../utils/formatarHorario';
+import { paraLngLat } from '../utils/geografia';
+import { usePosicaoAnimada } from '../utils/usePosicaoAnimada';
 import { IconeOnibus } from './IconeOnibus';
-import { MarcadorMovel } from './MarcadorMovel';
 
 type Props = {
   onibus: Onibus;
   /** Tempo que o ônibus leva para deslizar até uma posição nova. */
   duracaoMs: number;
+  aoTocar: () => void;
 };
 
-export function MarcadorOnibus({ onibus, duracaoMs }: Props) {
-  // Guarda a posição anterior para que um marcador recriado parta dela, sem pular.
-  const [{ anterior, atual }, setPosicoes] = useState({ anterior: onibus, atual: onibus });
-  if (atual !== onibus) {
-    setPosicoes({ anterior: atual, atual: onibus });
-  }
-
-  const paraEsquerda = (onibus.direcaoGraus ?? 0) > 180;
+export function MarcadorOnibus({ onibus, duracaoMs, aoTocar }: Props) {
+  const posicao = usePosicaoAnimada(onibus, duracaoMs);
+  const { direcaoGraus } = onibus;
 
   return (
-    <>
-      {/* A seta gira em um marcador separado para o ônibus ficar sempre em pé. */}
-      {onibus.direcaoGraus !== null && (
-        <MarcadorMovel
-          origem={anterior}
-          destino={onibus}
-          duracaoMs={duracaoMs}
-          anchor={{ x: 0.5, y: 0.5 }}
-          flat
-          rotation={onibus.direcaoGraus}
-          zIndex={2}
-          tappable={false}
-        >
-          <View style={styles.direcao}>
+    <Marker lngLat={paraLngLat(posicao)} onPress={aoTocar}>
+      <View style={styles.area} accessible accessibilityLabel={`Ônibus ${onibus.id}`}>
+        {/* Só a seta gira, para o ônibus ficar sempre em pé. */}
+        {direcaoGraus !== null && (
+          <View style={[styles.direcao, { transform: [{ rotate: `${direcaoGraus}deg` }] }]}>
             <View style={styles.seta} />
           </View>
-        </MarcadorMovel>
-      )}
-      <MarcadorMovel
-        // A key recria o marcador, e a imagem dele, quando o ônibus vira de lado.
-        key={paraEsquerda ? 'esquerda' : 'direita'}
-        origem={anterior}
-        destino={onibus}
-        duracaoMs={duracaoMs}
-        title={`Ônibus ${onibus.id}`}
-        description={`${onibus.velocidadeKmH} km/h · posição das ${formatarHorario(onibus.atualizadoEm)}`}
-        anchor={{ x: 0.5, y: 0.5 }}
-        zIndex={3}
-      >
-        <IconeOnibus paraEsquerda={paraEsquerda} />
-      </MarcadorMovel>
-    </>
+        )}
+        <IconeOnibus paraEsquerda={(direcaoGraus ?? 0) > 180} />
+      </View>
+    </Marker>
   );
 }
 
 const styles = StyleSheet.create({
-  direcao: { width: 80, height: 80, alignItems: 'center' },
+  // A seta precisa caber aqui dentro: o Android corta o que passa da área do marcador.
+  area: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
+  direcao: { position: 'absolute', width: 72, height: 72, alignItems: 'center' },
   seta: {
     width: 0,
     height: 0,
     borderLeftWidth: 5,
     borderRightWidth: 5,
-    borderBottomWidth: 14,
+    borderBottomWidth: 10,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
     borderBottomColor: '#12324a',

@@ -19,7 +19,13 @@ Cada feature é feita em uma branch própria (`feature/nome`), criada a partir d
 ## Como rodar
 
 1. Instale as dependências: `npm install`
-2. Inicie o projeto: `npm start`
-3. No Android, abra o app Expo Go e leia o QR code. O celular e o computador precisam estar na mesma rede Wi-Fi.
+2. Ligue um celular Android por USB, com a depuração USB ativada.
+3. Instale e abra o app no celular: `npm run android`
+
+O app não abre no Expo Go, porque o mapa usa código nativo. O passo 3 precisa do JDK 17 e do Android SDK, com `JAVA_HOME` e `ANDROID_HOME` definidos. Depois da primeira vez, basta `npm start`, a não ser que mudem as dependências nativas ou o `app.json`.
 
 Verificações: `npm run typecheck`, `npm run lint` e `npm test`. O GitHub Actions roda as três em cada PR.
+
+## Mapa
+
+O mapa usa o [MapLibre](https://maplibre.org/) com o [OpenFreeMap](https://openfreemap.org/), que não exige chave. O crédito ao OpenFreeMap, ao OpenMapTiles e ao OpenStreetMap precisa continuar visível na tela.
