@@ -27,11 +27,13 @@ export default function App() {
     marcarPassoAPassoComoVisto().catch(() => {});
   }, []);
 
+  const abrirPassoAPasso = useCallback(() => setPassoAPassoAberto(true), []);
+
   function telaAtual() {
     if (passoAPassoAberto === null) return null;
     if (passoAPassoAberto) return <PassoAPassoScreen aoFechar={fecharPassoAPasso} />;
     if (linha) return <MapaScreen linha={linha} aoVoltar={voltar} />;
-    return <HomeScreen aoEscolherLinha={setLinha} />;
+    return <HomeScreen aoEscolherLinha={setLinha} aoPedirAjuda={abrirPassoAPasso} />;
   }
 
   return (

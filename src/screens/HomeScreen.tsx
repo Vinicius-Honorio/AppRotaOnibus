@@ -32,9 +32,10 @@ async function lerFavoritas() {
 
 type Props = {
   aoEscolherLinha: (linha: Linha) => void;
+  aoPedirAjuda: () => void;
 };
 
-export function HomeScreen({ aoEscolherLinha }: Props) {
+export function HomeScreen({ aoEscolherLinha, aoPedirAjuda }: Props) {
   const [linhas, setLinhas] = useState<LinhaComOnibus[] | null>(null);
   const [favoritas, setFavoritas] = useState<string[]>([]);
   const [falhaAoSalvar, setFalhaAoSalvar] = useState(false);
@@ -100,7 +101,18 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
       contentContainerStyle={styles.conteudo}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.titulo}>Rota de Ônibus</Text>
+      <View style={styles.cabecalho}>
+        <Text style={styles.titulo}>Rota de Ônibus</Text>
+        <Pressable
+          onPress={aoPedirAjuda}
+          accessibilityRole="button"
+          accessibilityLabel="Ajuda"
+          accessibilityHint="Mostra como usar o app"
+          style={({ pressed }) => [styles.ajuda, pressed && styles.pressionado]}
+        >
+          <Text style={styles.ajudaTexto}>?</Text>
+        </Pressable>
+      </View>
       <Text style={styles.aviso}>Simulação com posições gravadas do BRT do Rio</Text>
 
       <TextInput
@@ -181,7 +193,17 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: '#fff' },
   conteudo: { paddingHorizontal: 24, paddingTop: 72, paddingBottom: 48 },
-  titulo: { fontSize: 28, fontWeight: '700', color: '#12324a' },
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  ajuda: {
+    width: 56,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 28,
+    backgroundColor: '#ffc93c',
+  },
+  ajudaTexto: { fontSize: 30, fontWeight: '800', color: '#12324a' },
+  titulo: { flex: 1, fontSize: 28, fontWeight: '700', color: '#12324a' },
   aviso: { marginTop: 4, marginBottom: 24, fontSize: 15, color: '#4a5b68' },
   busca: {
     minHeight: 48,
