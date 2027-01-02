@@ -148,7 +148,7 @@ describe('Minha localização', () => {
     });
     await abrirMapa();
 
-    await fireEvent.press(await screen.findByText('Ver no mapa'));
+    await fireEvent.press(await screen.findByLabelText('Ver no mapa'));
 
     expect(fitBounds).toHaveBeenCalledTimes(1);
     const [oeste, sul, leste, norte] = fitBounds.mock.calls[0][0];
@@ -167,11 +167,11 @@ describe('Previsão de chegada', () => {
   test('CT-27: fechar a parada escolhida', async () => {
     await abrirMapa();
     await fireEvent.press(await screen.findByLabelText('Parada B'));
-    expect(screen.getByText('Parada escolhida')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Parada escolhida: Parada B/)).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByText('Fechar'));
 
-    expect(screen.queryByText('Parada escolhida')).not.toBeOnTheScreen();
-    expect(screen.getByText('Usar localização')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Parada escolhida/)).not.toBeOnTheScreen();
+    expect(screen.getByText('Perto de mim')).toBeOnTheScreen();
   });
 });

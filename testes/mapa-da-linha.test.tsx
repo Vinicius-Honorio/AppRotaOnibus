@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useNetworkState } from 'expo-network';
 
 import App from '../App';
@@ -128,14 +128,16 @@ describe('Mapa da linha', () => {
       'Ônibus 102',
     ]);
 
-    await fireEvent.press(screen.getByText('Para Terminal Paulo da Portela'));
+    await fireEvent.press(screen.getByLabelText('Para Terminal Paulo da Portela'));
 
     expect(
       screen.getByRole('button', { name: 'Para Terminal Paulo da Portela', selected: true }),
     ).toBeOnTheScreen();
     expect(trajetoNoMapa()).toEqual(paraLngLat(PONTOS_VOLTA));
     expect(titulosNoMapa()).toEqual(['Parada A da volta', 'Parada B da volta', 'Ônibus 201']);
-    expect(screen.getByText('1 ônibus neste sentido')).toBeOnTheScreen();
+    const resumo = within(screen.getByLabelText('1 ônibus neste sentido'));
+    expect(resumo.getByTestId('icone-onibus')).toBeOnTheScreen();
+    expect(resumo.getByText('1')).toBeOnTheScreen();
   });
 
   test('CT-10: falha ao atualizar os ônibus', async () => {
@@ -186,13 +188,19 @@ describe('Mapa da linha', () => {
     await abrirMapa();
     await fireEvent.press(await screen.findByLabelText('Ônibus 101'));
 
-    expect(screen.getByText('Ônibus escolhido')).toBeOnTheScreen();
-    expect(screen.getByText(/^30 km\/h · posição das \d{2}:\d{2}:\d{2}$/)).toBeOnTheScreen();
+    const painel = within(
+      screen.getByLabelText(
+        /^Ônibus escolhido: 101\. 30 km\/h\. Posição das \d{2}:\d{2}:\d{2}$/,
+      ),
+    );
+    expect(painel.getByText('Ônibus 101')).toBeOnTheScreen();
+    expect(painel.getByText('30 km/h')).toBeOnTheScreen();
+    expect(painel.getByText(/^\d{2}:\d{2}:\d{2}$/)).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByLabelText('Parada B da ida'));
 
-    expect(screen.queryByText('Ônibus escolhido')).not.toBeOnTheScreen();
-    expect(screen.getByText('Parada escolhida')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Ônibus escolhido/)).not.toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Parada escolhida: Parada B da ida/)).toBeOnTheScreen();
   });
 
   test('CT-29: falha ao carregar o mapa de fundo', async () => {
