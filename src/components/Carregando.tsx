@@ -1,5 +1,8 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { CORES, TEXTO } from '../utils/tema';
+import { Icone } from './Icone';
+
 type Props = {
   texto: string;
 };
@@ -7,13 +10,14 @@ type Props = {
 export function Carregando({ texto }: Props) {
   return (
     <View style={styles.area} accessibilityLiveRegion="polite">
-      <ActivityIndicator size="large" color="#12324a" />
+      <Icone nome="onibus" tamanho={72} />
+      <ActivityIndicator size="large" color={CORES.principal} />
       <Text style={styles.texto}>{texto}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  area: { alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24 },
-  texto: { marginTop: 12, fontSize: 15, color: '#4a5b68' },
+  area: { alignItems: 'center', gap: 16, paddingVertical: 48, paddingHorizontal: 24 },
+  texto: { fontSize: TEXTO.normal, textAlign: 'center', color: CORES.textoSuave },
 });

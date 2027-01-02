@@ -1,25 +1,31 @@
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { CORES } from '../utils/tema';
+import { Icone, type NomeIcone } from './Icone';
 
 type Props = {
   texto: string;
+  icone?: NomeIcone;
 };
 
 /** Aviso que não impede o uso da tela. */
-export function FaixaAviso({ texto }: Props) {
+export function FaixaAviso({ texto, icone = 'alerta' }: Props) {
   return (
-    <Text style={styles.faixa} accessibilityLiveRegion="polite">
-      {texto}
-    </Text>
+    <View style={styles.faixa} accessibilityLiveRegion="polite">
+      <Icone nome={icone} cor={CORES.aviso} />
+      <Text style={styles.texto}>{texto}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   faixa: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 16,
-    fontSize: 14,
-    textAlign: 'center',
-    color: '#4a3500',
-    backgroundColor: '#ffe9ad',
+    backgroundColor: CORES.fundoAviso,
   },
+  texto: { flex: 1, fontSize: 16, color: CORES.aviso },
 });
