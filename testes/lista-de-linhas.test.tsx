@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import App from '../App';
 import { listarLinhas } from '../src/services/linhasService';
@@ -51,6 +51,11 @@ function numerosNaTela() {
   return screen.queryAllByText(/^(10|35|60)$/).map((item) => item.props.children);
 }
 
+/** O cartão da linha, achado pelo texto completo que o leitor de tela recebe. */
+function cartao(descricao: string) {
+  return within(screen.getByLabelText(descricao));
+}
+
 async function buscar(texto: string) {
   await fireEvent.changeText(screen.getByLabelText('Buscar linha por número ou nome'), texto);
 }
@@ -71,9 +76,20 @@ describe('Lista de linhas', () => {
     expect(screen.getByText(LINHA_35.nome)).toBeOnTheScreen();
     expect(screen.getByText(LINHA_60.nome)).toBeOnTheScreen();
     expect(numerosNaTela()).toEqual(['10', '35', '60']);
-    expect(screen.getByText('Expresso · 4 ônibus agora')).toBeOnTheScreen();
-    expect(screen.getByText('Parador · 7 ônibus agora')).toBeOnTheScreen();
-    expect(screen.getByText('Expresso · 0 ônibus agora')).toBeOnTheScreen();
+
+    const cartoes = [
+      { linha: LINHA_10, quantidade: '4' },
+      { linha: LINHA_35, quantidade: '7' },
+      { linha: LINHA_60, quantidade: '0' },
+    ];
+    for (const { linha, quantidade } of cartoes) {
+      const { getByText, getByTestId } = cartao(
+        `Linha ${linha.numero}, ${linha.nome}, ${linha.tipo}, ${quantidade} ônibus agora`,
+      );
+      expect(getByText(linha.tipo)).toBeOnTheScreen();
+      expect(getByTestId('icone-onibus')).toBeOnTheScreen();
+      expect(getByText(quantidade)).toBeOnTheScreen();
+    }
   });
 
   test.each([
@@ -97,7 +113,9 @@ describe('Lista de linhas', () => {
     await buscar('999');
 
     expect(numerosNaTela()).toEqual([]);
-    expect(screen.getByText('Nenhuma linha encontrada para “999”.')).toBeOnTheScreen();
+    expect(screen.getByText('Nenhuma linha')).toBeOnTheScreen();
+    const aviso = screen.getByLabelText('Nenhuma linha encontrada para “999”.');
+    expect(within(aviso).getByTestId('icone-buscar')).toBeOnTheScreen();
   });
 
   test('CT-04: falha ao carregar as linhas', async () => {
@@ -122,8 +140,14 @@ describe('Lista de linhas', () => {
     await render(<App />);
 
     expect(await screen.findByText(LINHA_35.nome)).toBeOnTheScreen();
-    expect(screen.getByText('Parador')).toBeOnTheScreen();
-    expect(screen.getByText('Expresso · 4 ônibus agora')).toBeOnTheScreen();
-    expect(screen.getByText('Expresso · 0 ônibus agora')).toBeOnTheScreen();
+    const semQuantidade = cartao(`Linha 35, ${LINHA_35.nome}, Parador`);
+    expect(semQuantidade.queryByTestId('icone-onibus')).not.toBeOnTheScreen();
+    expect(semQuantidade.getAllByText(/^\d+$/)).toHaveLength(1);
+    expect(
+      cartao(`Linha 10, ${LINHA_10.nome}, Expresso, 4 ônibus agora`).getByText('4'),
+    ).toBeOnTheScreen();
+    expect(
+      cartao(`Linha 60, ${LINHA_60.nome}, Expresso, 0 ônibus agora`).getByText('0'),
+    ).toBeOnTheScreen();
   });
 });

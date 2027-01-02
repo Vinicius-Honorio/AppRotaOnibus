@@ -17,7 +17,8 @@ Como passageiro, quero encontrar minha linha para abrir o mapa dela.
 Dado que existem as linhas 10, 35 e 60
 Quando abro o app
 Então vejo o número, o nome e o tipo de cada linha
-E vejo quantos ônibus cada uma tem agora
+E vejo o desenho de um ônibus com a quantidade de ônibus agora
+E o leitor de tela lê "Linha 10, Santa Cruz - Terminal Alvorada, Expresso, 4 ônibus agora"
 ```
 
 ### CT-02: Buscar por número ou nome (automatizado)
@@ -42,7 +43,8 @@ Esquema do Cenário: busca de linhas
 Dado que a lista de linhas foi carregada
 Quando busco por "999"
 Então não vejo nenhuma linha
-E vejo "Nenhuma linha encontrada para “999”."
+E vejo o desenho de uma lupa com "Nenhuma linha"
+E o leitor de tela lê "Nenhuma linha encontrada para “999”."
 ```
 
 ### CT-04: Falha ao carregar as linhas (automatizado)
@@ -61,7 +63,7 @@ Então vejo as linhas
 ```gherkin
 Dado que a consulta dos ônibus da linha 35 falha
 Quando abro o app
-Então vejo a linha 35 sem a quantidade de ônibus
+Então vejo a linha 35 sem o desenho e a quantidade de ônibus
 E vejo as outras linhas com a quantidade
 ```
 
@@ -75,8 +77,10 @@ Como passageiro, quero fixar as linhas que mais uso para achá-las rápido.
 Dado que a lista mostra as linhas 10, 35 e 60, nessa ordem
 Quando toco na estrela da linha 60
 Então a ordem passa a ser 60, 10 e 35
+E a estrela da linha 60 fica preenchida
 Quando toco de novo na estrela da linha 60
 Então a ordem volta a ser 10, 35 e 60
+E a estrela da linha 60 fica só com o contorno
 ```
 
 ### CT-07: Favoritas continuam salvas (automatizado)
@@ -84,7 +88,7 @@ Então a ordem volta a ser 10, 35 e 60
 ```gherkin
 Dado que marquei a linha 60 como favorita
 Quando fecho o app e abro de novo
-Então a linha 60 aparece no topo, com a estrela marcada
+Então a linha 60 aparece no topo, com a estrela preenchida
 ```
 
 ### CT-08: Falha ao salvar a favorita (automatizado)
