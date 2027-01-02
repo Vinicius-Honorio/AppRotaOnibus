@@ -3,12 +3,14 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 
 import { Carregando } from '../components/Carregando';
 import { FaixaAviso } from '../components/FaixaAviso';
+import { Icone } from '../components/Icone';
 import { MensagemErro } from '../components/MensagemErro';
 import { listarFavoritas, salvarFavoritas } from '../services/favoritasService';
 import { listarLinhas } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
 import type { Linha } from '../types/transporte';
 import { filtrarLinhas } from '../utils/filtrarLinhas';
+import { CANTO, CORES, TEXTO, TOQUE_MINIMO } from '../utils/tema';
 
 /** A quantidade é nula quando não foi possível consultar os ônibus da linha. */
 type LinhaComOnibus = Linha & { quantidadeOnibus: number | null };
@@ -28,6 +30,13 @@ async function lerFavoritas() {
   } catch {
     return [];
   }
+}
+
+/** O cartão mostra só o essencial; o leitor de tela recebe a frase completa. */
+function descreverLinha({ numero, nome, tipo, quantidadeOnibus }: LinhaComOnibus) {
+  const partes = [`Linha ${numero}`, nome, tipo];
+  if (quantidadeOnibus !== null) partes.push(`${quantidadeOnibus} ônibus agora`);
+  return partes.join(', ');
 }
 
 type Props = {
@@ -100,23 +109,35 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
       contentContainerStyle={styles.conteudo}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.titulo}>Rota de Ônibus</Text>
-      <Text style={styles.aviso}>Simulação com posições gravadas do BRT do Rio</Text>
+      <View style={styles.cabecalho}>
+        <Icone nome="onibus" tamanho={36} />
+        <Text style={styles.titulo} accessibilityRole="header">
+          Rota de Ônibus
+        </Text>
+      </View>
+      <Text style={styles.aviso} accessibilityLabel="Simulação com posições gravadas do BRT do Rio">
+        Simulação · BRT do Rio
+      </Text>
 
-      <TextInput
-        value={busca}
-        onChangeText={setBusca}
-        placeholder="Buscar por número ou nome"
-        placeholderTextColor="#4a5b68"
-        accessibilityLabel="Buscar linha por número ou nome"
-        autoCorrect={false}
-        returnKeyType="search"
-        clearButtonMode="while-editing"
-        style={styles.busca}
-      />
+      <View style={styles.busca}>
+        <Icone nome="buscar" />
+        <TextInput
+          value={busca}
+          onChangeText={setBusca}
+          placeholder="Número ou nome"
+          placeholderTextColor={CORES.textoSuave}
+          accessibilityLabel="Buscar linha por número ou nome"
+          autoCorrect={false}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+          style={styles.campo}
+        />
+      </View>
 
       {falhaAoSalvar && (
-        <FaixaAviso texto="Não foi possível salvar suas favoritas neste aparelho." />
+        <View style={styles.avisoFalha}>
+          <FaixaAviso texto="Não foi possível salvar suas favoritas neste aparelho." />
+        </View>
       )}
 
       {!linhas && !falhou && <Carregando texto="Carregando linhas…" />}
@@ -130,20 +151,33 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
       )}
 
       {linhas && linhasEncontradas.length === 0 && (
-        <Text style={styles.vazio} accessibilityLiveRegion="polite">
-          {linhas.length === 0
-            ? 'Nenhuma linha disponível no momento.'
-            : `Nenhuma linha encontrada para “${busca.trim()}”.`}
-        </Text>
+        <View
+          style={styles.vazio}
+          accessible
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={
+            linhas.length === 0
+              ? 'Nenhuma linha disponível no momento.'
+              : `Nenhuma linha encontrada para “${busca.trim()}”.`
+          }
+        >
+          <Icone
+            nome={linhas.length === 0 ? 'onibus' : 'buscar'}
+            tamanho={64}
+            cor={CORES.textoSuave}
+          />
+          <Text style={styles.vazioTexto}>Nenhuma linha</Text>
+        </View>
       )}
 
       {linhasEncontradas.map((linha) => {
         const favorita = favoritas.includes(linha.id);
         return (
-          <View key={linha.id} style={styles.item}>
+          <View key={linha.id} style={styles.cartao}>
             <Pressable
               onPress={() => aoEscolherLinha(linha)}
               accessibilityRole="button"
+              accessibilityLabel={descreverLinha(linha)}
               accessibilityHint="Abre o mapa da linha"
               style={({ pressed }) => [styles.linha, pressed && styles.pressionado]}
             >
@@ -152,10 +186,15 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
               </View>
               <View style={styles.descricao}>
                 <Text style={styles.nome}>{linha.nome}</Text>
-                <Text style={styles.detalhe}>
-                  {linha.tipo}
-                  {linha.quantidadeOnibus !== null && ` · ${linha.quantidadeOnibus} ônibus agora`}
-                </Text>
+                <View style={styles.detalhes}>
+                  {linha.quantidadeOnibus !== null && (
+                    <View style={styles.quantidade}>
+                      <Icone nome="onibus" />
+                      <Text style={styles.quantidadeTexto}>{linha.quantidadeOnibus}</Text>
+                    </View>
+                  )}
+                  <Text style={styles.tipo}>{linha.tipo}</Text>
+                </View>
               </View>
             </Pressable>
             <Pressable
@@ -165,9 +204,11 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
               accessibilityState={{ selected: favorita }}
               style={({ pressed }) => [styles.favorita, pressed && styles.pressionado]}
             >
-              <Text style={[styles.estrela, favorita && styles.estrelaMarcada]}>
-                {favorita ? '★' : '☆'}
-              </Text>
+              <Icone
+                nome={favorita ? 'estrela-marcada' : 'estrela'}
+                tamanho={36}
+                cor={favorita ? CORES.favorita : CORES.textoSuave}
+              />
             </Pressable>
           </View>
         );
@@ -179,35 +220,56 @@ export function HomeScreen({ aoEscolherLinha }: Props) {
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: '#fff' },
-  conteudo: { paddingHorizontal: 24, paddingTop: 72, paddingBottom: 48 },
-  titulo: { fontSize: 28, fontWeight: '700', color: '#12324a' },
-  aviso: { marginTop: 4, marginBottom: 24, fontSize: 15, color: '#4a5b68' },
+  tela: { flex: 1, backgroundColor: CORES.fundo },
+  conteudo: { paddingHorizontal: 16, paddingTop: 72, paddingBottom: 48 },
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  titulo: { flex: 1, fontSize: 28, fontWeight: '700', color: CORES.texto },
+  aviso: { marginTop: 4, marginBottom: 20, fontSize: TEXTO.pequeno, color: CORES.textoSuave },
   busca: {
-    minHeight: 48,
-    marginBottom: 12,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    backgroundColor: '#e8eef2',
-    fontSize: 16,
-    color: '#12324a',
-  },
-  vazio: { paddingVertical: 24, fontSize: 15, textAlign: 'center', color: '#4a5b68' },
-  item: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#c5d0d8',
+    gap: 10,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+    borderRadius: CANTO,
+    backgroundColor: CORES.fundoSuave,
   },
-  linha: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 14 },
+  avisoFalha: { marginBottom: 16 },
+  campo: { flex: 1, minHeight: TOQUE_MINIMO, fontSize: TEXTO.normal, color: CORES.texto },
+  vazio: { alignItems: 'center', gap: 12, paddingVertical: 48 },
+  vazioTexto: { fontSize: TEXTO.titulo, fontWeight: '700', color: CORES.texto },
+  cartao: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    marginBottom: 12,
+    borderWidth: 2,
+    borderColor: CORES.textoSuave,
+    borderRadius: CANTO,
+    backgroundColor: CORES.fundo,
+  },
+  linha: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 12 },
   pressionado: { opacity: 0.6 },
-  favorita: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  estrela: { fontSize: 26, color: '#4a5b68' },
-  estrelaMarcada: { color: '#b26a00' },
-  numero: { minWidth: 52, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  numeroTexto: { fontSize: 18, fontWeight: '700' },
-  descricao: { flex: 1, marginLeft: 14 },
-  nome: { fontSize: 16, fontWeight: '600', color: '#12324a' },
-  detalhe: { marginTop: 2, fontSize: 14, color: '#4a5b68' },
-  fonte: { marginTop: 24, fontSize: 12, color: '#4a5b68' },
+  favorita: { width: 64, minHeight: TOQUE_MINIMO, alignItems: 'center', justifyContent: 'center' },
+  numero: {
+    minWidth: 72,
+    minHeight: 72,
+    paddingHorizontal: 8,
+    borderRadius: CANTO,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  numeroTexto: { fontSize: 32, fontWeight: '700' },
+  descricao: { flex: 1, marginLeft: 12 },
+  nome: { fontSize: TEXTO.normal, fontWeight: '600', color: CORES.texto },
+  detalhes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 14,
+    marginTop: 6,
+  },
+  quantidade: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  quantidadeTexto: { fontSize: TEXTO.titulo, fontWeight: '700', color: CORES.texto },
+  tipo: { fontSize: 16, color: CORES.textoSuave },
+  fonte: { marginTop: 16, fontSize: TEXTO.pequeno, color: CORES.textoSuave },
 });
