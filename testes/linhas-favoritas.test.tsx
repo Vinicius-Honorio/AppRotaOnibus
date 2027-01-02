@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import App from '../App';
 
@@ -14,11 +14,23 @@ async function abrirApp() {
 
 /** Números das linhas na tela, de cima para baixo. */
 function numerosNaTela() {
-  return screen.getAllByText(/^(10|35|60)$/).map((item) => item.props.children);
+  return screen
+    .getAllByLabelText(/^Linha \d+ favorita$/)
+    .map((item) => item.props.accessibilityLabel.split(' ')[1]);
 }
 
 function estrela(numero: string) {
   return screen.getByLabelText(`Linha ${numero} favorita`);
+}
+
+/** Confere o desenho e também o estado que o leitor de tela anuncia. */
+function conferirEstrela(numero: string, marcada: boolean) {
+  const botao = estrela(numero);
+  expect(
+    within(botao).getByTestId(marcada ? 'icone-estrela-marcada' : 'icone-estrela'),
+  ).toBeOnTheScreen();
+  if (marcada) expect(botao).toBeSelected();
+  else expect(botao).not.toBeSelected();
 }
 
 beforeEach(async () => {
@@ -29,17 +41,17 @@ describe('Linhas favoritas', () => {
   test('CT-06: marcar e desmarcar uma favorita', async () => {
     await abrirApp();
     expect(numerosNaTela()).toEqual(['10', '35', '60']);
-    expect(estrela('60')).not.toBeSelected();
+    conferirEstrela('60', false);
 
     await fireEvent.press(estrela('60'));
 
     expect(numerosNaTela()).toEqual(['60', '10', '35']);
-    expect(estrela('60')).toBeSelected();
+    conferirEstrela('60', true);
 
     await fireEvent.press(estrela('60'));
 
     expect(numerosNaTela()).toEqual(['10', '35', '60']);
-    expect(estrela('60')).not.toBeSelected();
+    conferirEstrela('60', false);
   });
 
   test('CT-07: favoritas continuam salvas', async () => {
@@ -50,8 +62,8 @@ describe('Linhas favoritas', () => {
     await abrirApp();
 
     await waitFor(() => expect(numerosNaTela()).toEqual(['60', '10', '35']));
-    expect(estrela('60')).toBeSelected();
-    expect(estrela('10')).not.toBeSelected();
+    conferirEstrela('60', true);
+    conferirEstrela('10', false);
   });
 
   test('CT-08: falha ao salvar a favorita', async () => {
