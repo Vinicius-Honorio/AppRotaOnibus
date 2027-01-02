@@ -4,7 +4,7 @@ Comportamento esperado do app, escrito em BDD: **Dado** um contexto, **Quando** 
 
 - Cada caso tem um código fixo (CT-01). O teste automatizado usa o mesmo código no nome.
 - **Automatizado** roda no computador, com mapa, GPS, rede e armazenamento simulados. **Manual** é feito no celular.
-- Já automatizados, na pasta `testes/`: CT-01 a CT-20 e CT-23 a CT-27.
+- Já automatizados, na pasta `testes/`: CT-01 a CT-20 e CT-23 a CT-29.
 - Se o comportamento do app mudar, atualize o caso no mesmo PR.
 
 ## Funcionalidade: Lista de linhas
@@ -183,6 +183,27 @@ Esquema do Cenário: distância até a nova posição
     | distancia  | resultado                  |
     | 500 metros | desliza até a nova posição   |
     | 2 km       | pula direto para ela       |
+```
+
+### CT-28: Ver os dados de um ônibus (automatizado)
+
+```gherkin
+Dado que o mapa mostra os ônibus da linha
+Quando toco em um ônibus
+Então vejo o número, a velocidade e o horário da posição dele
+Quando toco em uma parada
+Então vejo a parada no lugar do ônibus
+```
+
+### CT-29: Falha ao carregar o mapa de fundo (automatizado)
+
+```gherkin
+Dado que abri o mapa de uma linha
+Quando o mapa de fundo não carrega
+Então vejo "O mapa de fundo não carregou. A rota continua visível."
+E continuo vendo a rota, as paradas e os ônibus
+Quando a internet cai e volta
+Então o app tenta carregar o mapa de fundo de novo
 ```
 
 ## Funcionalidade: Minha localização

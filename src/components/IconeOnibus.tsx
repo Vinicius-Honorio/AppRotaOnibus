@@ -4,10 +4,7 @@ type Props = {
   paraEsquerda?: boolean;
 };
 
-/**
- * Mini ônibus visto de lado, desenhado com Views. Fontes de ícones podem ainda não
- * ter carregado quando o mapa gera a imagem do marcador, que sairia vazia.
- */
+/** Mini ônibus visto de lado, desenhado com Views. */
 export function IconeOnibus({ paraEsquerda = false }: Props) {
   return (
     <View style={styles.area}>

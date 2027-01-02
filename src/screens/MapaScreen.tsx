@@ -1,25 +1,34 @@
+import {
+  Camera,
+  GeoJSONSource,
+  Layer,
+  Map as Mapa,
+  type CameraRef,
+  type PressEventWithFeatures,
+} from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
-import MapView, { Polyline } from 'react-native-maps';
+import {
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { Carregando } from '../components/Carregando';
 import { FaixaAviso } from '../components/FaixaAviso';
-import { MarcadorDesenhado } from '../components/MarcadorDesenhado';
 import { MarcadorOnibus } from '../components/MarcadorOnibus';
 import { MensagemErro } from '../components/MensagemErro';
 import { Painel } from '../components/Painel';
 import { PainelLocalizacao } from '../components/PainelLocalizacao';
 import { buscarLinha } from '../services/linhasService';
 import { buscarOnibusDaLinha } from '../services/onibusService';
-import type {
-  Coordenada,
-  Linha,
-  LinhaDetalhada,
-  Onibus,
-  Parada,
-  Sentido,
-} from '../types/transporte';
+import type { Linha, LinhaDetalhada, Onibus, Parada, Sentido } from '../types/transporte';
+import { desenhoDaRota } from '../utils/desenhoDaRota';
+import { ESTILO_DO_MAPA, ESTILO_SEM_FUNDO } from '../utils/estiloDoMapa';
 import { formatarHorario } from '../utils/formatarHorario';
+import { limitesDosPontos } from '../utils/geografia';
 import { paradaMaisProxima } from '../utils/paradaMaisProxima';
 import { preverChegada } from '../utils/preverChegada';
 import { useMinhaLocalizacao } from '../utils/useMinhaLocalizacao';
@@ -28,30 +37,15 @@ import { useSemConexao } from '../utils/useSemConexao';
 const INTERVALO_ATUALIZACAO_MS = 10_000;
 /** Um pouco menor que o intervalo, para uma animação terminar antes da próxima. */
 const DURACAO_MOVIMENTO_MS = 9_500;
-/** Evita aproximar demais quando os pontos estão quase juntos. */
-const ABERTURA_MINIMA_GRAUS = 0.005;
+/** Folga entre o que interessa e a borda do mapa. */
+const FOLGA_ROTA = { top: 32, right: 32, bottom: 32, left: 32 };
+/** Maior que a da rota, para a pessoa e a parada não ficarem coladas na borda. */
+const FOLGA_PARADA_PROXIMA = { top: 64, right: 64, bottom: 64, left: 64 };
 
 type Props = {
   linha: Linha;
   aoVoltar: () => void;
 };
-
-/** Região do mapa que mostra todos os pontos, com uma folga nas bordas. */
-function regiaoDosPontos(pontos: Coordenada[]) {
-  const latitudes = pontos.map(({ latitude }) => latitude);
-  const longitudes = pontos.map(({ longitude }) => longitude);
-  const norte = Math.max(...latitudes);
-  const sul = Math.min(...latitudes);
-  const leste = Math.max(...longitudes);
-  const oeste = Math.min(...longitudes);
-
-  return {
-    latitude: (norte + sul) / 2,
-    longitude: (leste + oeste) / 2,
-    latitudeDelta: Math.max((norte - sul) * 1.2, ABERTURA_MINIMA_GRAUS),
-    longitudeDelta: Math.max((leste - oeste) * 1.2, ABERTURA_MINIMA_GRAUS),
-  };
-}
 
 export function MapaScreen({ linha, aoVoltar }: Props) {
   const [detalhes, setDetalhes] = useState<LinhaDetalhada | null>(null);
@@ -62,10 +56,18 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
   const [consultadoEm, setConsultadoEm] = useState(0);
   const [sentido, setSentido] = useState<Sentido>('ida');
   const [paradaEscolhida, setParadaEscolhida] = useState<Parada | null>(null);
-  const [mapaPronto, setMapaPronto] = useState(false);
-  const mapa = useRef<MapView>(null);
+  const [onibusEscolhidoId, setOnibusEscolhidoId] = useState<string | null>(null);
+  const [falhaFundo, setFalhaFundo] = useState(false);
+  const camera = useRef<CameraRef>(null);
   const semConexao = useSemConexao();
+  const [estavaSemConexao, setEstavaSemConexao] = useState(semConexao);
   const { situacao, posicao, ativar } = useMinhaLocalizacao();
+
+  if (estavaSemConexao !== semConexao) {
+    setEstavaSemConexao(semConexao);
+    // A internet voltou: tenta de novo o mapa de fundo.
+    if (!semConexao) setFalhaFundo(false);
+  }
 
   useEffect(() => {
     const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -125,18 +127,40 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
     setTentativa((atual) => atual + 1);
   }
 
-  const regiaoInicial = useMemo(
-    () => (detalhes ? regiaoDosPontos(detalhes.trajetos.flatMap(({ pontos }) => pontos)) : null),
+  const limitesDaLinha = useMemo(
+    () => (detalhes ? limitesDosPontos(detalhes.trajetos.flatMap(({ pontos }) => pontos)) : null),
     [detalhes],
   );
   const trajeto = detalhes?.trajetos.find((item) => item.sentido === sentido);
   const onibusNoSentido = (onibus ?? []).filter((item) => item.sentido === sentido);
   const maisProxima = trajeto && posicao ? paradaMaisProxima(trajeto.paradas, posicao) : null;
+  const onibusEscolhido = onibusNoSentido.find(({ id }) => id === onibusEscolhidoId);
   const ultimaPosicao = Math.max(...onibusNoSentido.map(({ atualizadoEm }) => atualizadoEm));
 
   function escolherSentido(novo: Sentido) {
     setSentido(novo);
+    fecharEscolha();
+  }
+
+  function fecharEscolha() {
     setParadaEscolhida(null);
+    setOnibusEscolhidoId(null);
+  }
+
+  function escolherOnibus(id: string) {
+    setParadaEscolhida(null);
+    setOnibusEscolhidoId(id);
+  }
+
+  /** Com o mapa afastado, um toque pode pegar várias paradas: vale a mais perto do dedo. */
+  function escolherParada({ nativeEvent }: NativeSyntheticEvent<PressEventWithFeatures>) {
+    const ids = nativeEvent.features.map(({ properties }) => properties?.id);
+    const tocadas = trajeto?.paradas.filter(({ id }) => ids.includes(id)) ?? [];
+    const [longitude, latitude] = nativeEvent.lngLat;
+    const tocada = paradaMaisProxima(tocadas, { latitude, longitude });
+    if (!tocada) return;
+    setOnibusEscolhidoId(null);
+    setParadaEscolhida(tocada.parada);
   }
 
   function textoDaPrevisao(parada: Parada) {
@@ -154,12 +178,9 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
 
   function verParadaMaisProxima() {
     if (!posicao || !maisProxima) return;
-    // Uma folga maior que a da rota, para os dois pontos não ficarem colados na borda.
-    const regiao = regiaoDosPontos([posicao, maisProxima.parada]);
-    mapa.current?.animateToRegion({
-      ...regiao,
-      latitudeDelta: regiao.latitudeDelta * 1.3,
-      longitudeDelta: regiao.longitudeDelta * 1.3,
+    camera.current?.fitBounds(limitesDosPontos([posicao, maisProxima.parada]), {
+      padding: FOLGA_PARADA_PROXIMA,
+      duration: 500,
     });
   }
 
@@ -169,6 +190,7 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
   let aviso: string | null = null;
   if (semConexao) aviso = 'Sem conexão com a internet. O mapa pode aparecer incompleto.';
   else if (falhaOnibus) aviso = 'Não foi possível atualizar os ônibus. Tentando de novo…';
+  else if (falhaFundo) aviso = 'O mapa de fundo não carregou. A rota continua visível.';
   else if (onibus && onibusNoSentido.length === 0) aviso = 'Nenhum ônibus neste sentido agora.';
 
   return (
@@ -235,53 +257,66 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
           />
         )}
 
-        {regiaoInicial && trajeto && (
-          <MapView
-            ref={mapa}
-            style={styles.mapa}
-            initialRegion={regiaoInicial}
-            toolbarEnabled={false}
-            showsUserLocation={posicao !== null}
-            showsMyLocationButton={false}
-            onMapReady={() => setMapaPronto(true)}
+        {limitesDaLinha && trajeto && (
+          <Mapa
+            mapStyle={falhaFundo ? ESTILO_SEM_FUNDO : ESTILO_DO_MAPA}
+            onDidFailLoadingMap={() => setFalhaFundo(true)}
+            // O norte fica sempre para cima, como as setas dos ônibus esperam.
+            touchRotate={false}
+            touchPitch={false}
+            logo={false}
           >
-            <Polyline
-              key={sentido}
-              coordinates={trajeto.pontos}
-              strokeColor={linha.cor}
-              strokeWidth={5}
+            <Camera
+              ref={camera}
+              initialViewState={{ bounds: limitesDaLinha, padding: FOLGA_ROTA }}
             />
 
-            {trajeto.paradas.map((parada, indice) => {
-              const destacada = parada === maisProxima?.parada;
-              return (
-                <MarcadorDesenhado
-                  // A key recria o marcador, e a imagem dele, quando o destaque muda.
-                  key={`${sentido}-${indice}-${parada.id}-${destacada}`}
-                  coordinate={parada}
-                  title={parada.nome}
-                  description={destacada ? 'Parada mais próxima de você' : undefined}
-                  anchor={{ x: 0.5, y: 0.5 }}
-                  zIndex={1}
-                  onPress={() => setParadaEscolhida(parada)}
-                >
-                  <View
-                    style={[
-                      styles.parada,
-                      { borderColor: linha.cor },
-                      destacada && styles.paradaDestacada,
-                    ]}
-                  />
-                </MarcadorDesenhado>
-              );
-            })}
+            {/* Uma fonte só: entre fontes diferentes, o Android não garante quem fica por cima. */}
+            <GeoJSONSource
+              id="rota"
+              data={desenhoDaRota(trajeto, maisProxima?.parada, posicao)}
+              onPress={escolherParada}
+            >
+              <Layer
+                id="rota-trajeto"
+                type="line"
+                filter={['==', ['get', 'tipo'], 'trajeto']}
+                layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                paint={{ 'line-color': linha.cor, 'line-width': 5 }}
+              />
+              <Layer
+                id="rota-paradas"
+                type="circle"
+                filter={['==', ['get', 'tipo'], 'parada']}
+                paint={{
+                  'circle-color': '#fff',
+                  'circle-radius': ['case', ['get', 'destacada'], 7, 4],
+                  'circle-stroke-color': linha.cor,
+                  'circle-stroke-width': ['case', ['get', 'destacada'], 6, 3],
+                }}
+              />
+              <Layer
+                id="rota-minha-posicao"
+                type="circle"
+                filter={['==', ['get', 'tipo'], 'minha-posicao']}
+                paint={{
+                  'circle-color': '#1a73e8',
+                  'circle-radius': 7,
+                  'circle-stroke-color': '#fff',
+                  'circle-stroke-width': 3,
+                }}
+              />
+            </GeoJSONSource>
 
-            {/* Animar um marcador antes de o mapa ficar pronto pode fechar o app no Android. */}
-            {mapaPronto &&
-              onibusNoSentido.map((item) => (
-                <MarcadorOnibus key={item.id} onibus={item} duracaoMs={DURACAO_MOVIMENTO_MS} />
-              ))}
-          </MapView>
+            {onibusNoSentido.map((item) => (
+              <MarcadorOnibus
+                key={item.id}
+                onibus={item}
+                duracaoMs={DURACAO_MOVIMENTO_MS}
+                aoTocar={() => escolherOnibus(item.id)}
+              />
+            ))}
+          </Mapa>
         )}
       </View>
 
@@ -290,11 +325,22 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
           rotulo="Parada escolhida"
           titulo={paradaEscolhida.nome}
           detalhes={[textoDaPrevisao(paradaEscolhida) ?? '']}
-          botao={{ texto: 'Fechar', aoTocar: () => setParadaEscolhida(null) }}
+          botao={{ texto: 'Fechar', aoTocar: fecharEscolha }}
         />
       )}
 
-      {trajeto && !paradaEscolhida && (
+      {onibusEscolhido && (
+        <Painel
+          rotulo="Ônibus escolhido"
+          titulo={`Ônibus ${onibusEscolhido.id}`}
+          detalhes={[
+            `${onibusEscolhido.velocidadeKmH} km/h · posição das ${formatarHorario(onibusEscolhido.atualizadoEm)}`,
+          ]}
+          botao={{ texto: 'Fechar', aoTocar: fecharEscolha }}
+        />
+      )}
+
+      {trajeto && !paradaEscolhida && !onibusEscolhido && (
         <PainelLocalizacao
           situacao={situacao}
           maisProxima={maisProxima}
@@ -305,7 +351,8 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
       )}
 
       <Text style={styles.fonte}>
-        Simulação com posições gravadas · Dados: SMTR / Prefeitura do Rio (CC BY 4.0)
+        Simulação com posições gravadas · Dados: SMTR / Prefeitura do Rio (CC BY 4.0) ·
+        Mapa: OpenFreeMap © OpenMapTiles © OpenStreetMap
       </Text>
     </View>
   );
@@ -341,8 +388,6 @@ const styles = StyleSheet.create({
   sentidoTexto: { fontSize: 14, fontWeight: '600', textAlign: 'center', color: '#12324a' },
   sentidoTextoSelecionado: { color: '#fff' },
   mapa: { flex: 1 },
-  parada: { width: 12, height: 12, borderRadius: 6, borderWidth: 3, backgroundColor: '#fff' },
-  paradaDestacada: { width: 24, height: 24, borderRadius: 12, borderWidth: 6 },
   fonte: {
     paddingHorizontal: 16,
     paddingTop: 8,

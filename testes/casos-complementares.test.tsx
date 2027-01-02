@@ -11,7 +11,7 @@ import App from '../App';
 import { buscarLinha, listarLinhas } from '../src/services/linhasService';
 import { buscarOnibusDaLinha } from '../src/services/onibusService';
 import type { Linha, LinhaDetalhada, Onibus } from '../src/types/transporte';
-import { animateMarkerToCoordinate, animateToRegion, setCoordinates } from './mapaSimulado';
+import { fitBounds } from './mapaSimulado';
 
 jest.mock('../src/services/linhasService');
 jest.mock('../src/services/onibusService');
@@ -40,7 +40,6 @@ const DETALHES: LinhaDetalhada = {
   ],
 };
 
-/** Sem direção informada, o ônibus usa um marcador só. */
 function onibusEm(latitude: number): Onibus {
   return {
     id: '101',
@@ -52,6 +51,16 @@ function onibusEm(latitude: number): Onibus {
     direcaoGraus: null,
     atualizadoEm: Date.now(),
   };
+}
+
+function latitudeDoOnibus() {
+  return screen.getByTestId('marcador-onibus').props.lngLat[1];
+}
+
+async function avancar(ms: number) {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
 }
 
 async function abrirMapa() {
@@ -111,23 +120,19 @@ describe('Mapa da linha', () => {
     jest.mocked(buscarOnibusDaLinha).mockResolvedValue([onibusEm(-22.91)]);
     await abrirMapa();
     await screen.findByLabelText('Ônibus 101');
-    expect(animateMarkerToCoordinate).not.toHaveBeenCalled();
-    expect(setCoordinates).not.toHaveBeenCalled();
+    expect(latitudeDoOnibus()).toBe(-22.91);
 
-    const latitude = -22.91 - graus;
-    jest.mocked(buscarOnibusDaLinha).mockResolvedValue([onibusEm(latitude)]);
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(INTERVALO_ATUALIZACAO_MS);
-    });
+    const destino = -22.91 - graus;
+    jest.mocked(buscarOnibusDaLinha).mockResolvedValue([onibusEm(destino)]);
+    await avancar(INTERVALO_ATUALIZACAO_MS);
+    await avancar(1000);
 
-    const destino = { latitude, longitude: -43.3 };
     if (desliza) {
-      expect(animateMarkerToCoordinate.mock.calls).toEqual([[destino, expect.any(Number)]]);
-      expect(setCoordinates).not.toHaveBeenCalled();
-    } else {
-      expect(setCoordinates.mock.calls).toEqual([[destino]]);
-      expect(animateMarkerToCoordinate).not.toHaveBeenCalled();
+      expect(latitudeDoOnibus()).toBeLessThan(-22.91);
+      expect(latitudeDoOnibus()).toBeGreaterThan(destino);
+      await avancar(INTERVALO_ATUALIZACAO_MS);
     }
+    expect(latitudeDoOnibus()).toBe(destino);
   });
 });
 
@@ -145,14 +150,16 @@ describe('Minha localização', () => {
 
     await fireEvent.press(await screen.findByText('Ver no mapa'));
 
-    expect(animateToRegion).toHaveBeenCalledTimes(1);
-    const regiao = animateToRegion.mock.calls[0][0];
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+    const [oeste, sul, leste, norte] = fitBounds.mock.calls[0][0];
     for (const ponto of [minhaPosicao, PARADA_A]) {
-      expect(Math.abs(ponto.latitude - regiao.latitude)).toBeLessThan(regiao.latitudeDelta / 2);
-      expect(Math.abs(ponto.longitude - regiao.longitude)).toBeLessThan(regiao.longitudeDelta / 2);
+      expect(ponto.latitude).toBeGreaterThanOrEqual(sul);
+      expect(ponto.latitude).toBeLessThanOrEqual(norte);
+      expect(ponto.longitude).toBeGreaterThanOrEqual(oeste);
+      expect(ponto.longitude).toBeLessThanOrEqual(leste);
     }
-    // Aproxima: a região não chega a incluir a outra parada.
-    expect(Math.abs(PARADA_B.latitude - regiao.latitude)).toBeGreaterThan(regiao.latitudeDelta / 2);
+    // Aproxima: a área não chega a incluir a outra parada.
+    expect(PARADA_B.latitude).toBeLessThan(sul);
   });
 });
 

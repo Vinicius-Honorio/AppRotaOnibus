@@ -4,7 +4,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
-jest.mock('react-native-maps', () => jest.requireActual('./mapaSimulado'));
+jest.mock('@maplibre/maplibre-react-native', () => jest.requireActual('./mapaSimulado'));
 
 // Por padrão, o aparelho tem internet.
 jest.mock('expo-network', () => ({
