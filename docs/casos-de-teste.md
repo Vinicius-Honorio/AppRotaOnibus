@@ -4,7 +4,7 @@ Comportamento esperado do app, escrito em BDD: **Dado** um contexto, **Quando** 
 
 - Cada caso tem um código fixo (CT-01). O teste automatizado usa o mesmo código no nome.
 - **Automatizado** roda no computador, com mapa, GPS, rede e armazenamento simulados. **Manual** é feito no celular.
-- Já automatizados, na pasta `testes/`: CT-01 a CT-20 e CT-23 a CT-29.
+- Já automatizados, na pasta `testes/`: CT-01 a CT-20 e CT-23 a CT-34.
 - Se o comportamento do app mudar, atualize o caso no mesmo PR.
 
 ## Funcionalidade: Lista de linhas
@@ -308,6 +308,72 @@ Dado que toquei em uma parada e vejo a previsão dela
 Quando toco em "Fechar"
 Então a previsão desaparece
 E volto a ver o painel de localização
+```
+
+## Funcionalidade: Passo a passo
+
+Como pessoa que abre o app pela primeira vez, quero ver em desenhos como ele funciona.
+
+### CT-30: Ver o passo a passo na primeira abertura (automatizado)
+
+```gherkin
+Dado que nunca abri o app neste aparelho
+Quando abro o app
+Então vejo, um por vez, os passos "Sua linha", "No mapa", "Quanto falta" e "Favorita"
+E o leitor de tela lê a explicação completa de cada um
+Quando toco em "Começar" no último passo
+Então vejo a lista de linhas
+Quando fecho o app e abro de novo
+Então vejo direto a lista de linhas
+```
+
+### CT-31: Pular o passo a passo (automatizado)
+
+```gherkin
+Dado que o passo a passo está aberto
+Quando toco em "Pular"
+Então vejo a lista de linhas
+Quando fecho o app e abro de novo
+Então vejo direto a lista de linhas
+```
+
+### CT-32: Voltar um passo (automatizado)
+
+```gherkin
+Cenário: do segundo passo
+  Dado que estou no segundo passo
+  Quando toco em "‹" ou uso o botão voltar do Android
+  Então volto para o primeiro passo
+
+Cenário: do primeiro passo
+  Dado que estou no primeiro passo
+  Quando uso o botão voltar do Android
+  Então vejo a lista de linhas
+  E o app continua aberto
+```
+
+### CT-33: Rever o passo a passo pela ajuda (automatizado)
+
+```gherkin
+Dado que já vi o passo a passo
+Quando toco em "?" na lista de linhas
+Então vejo o passo a passo desde o primeiro passo
+Quando toco em "Pular"
+Então volto para a lista de linhas
+```
+
+### CT-34: Falha ao ler ou salvar que já vi (automatizado)
+
+```gherkin
+Cenário: falha ao ler
+  Dado que o aparelho não consegue ler os dados salvos
+  Quando abro o app
+  Então vejo direto a lista de linhas
+
+Cenário: falha ao salvar
+  Dado que o aparelho não consegue salvar dados
+  Quando toco em "Pular" no passo a passo
+  Então vejo a lista de linhas
 ```
 
 ## Verificação no celular
