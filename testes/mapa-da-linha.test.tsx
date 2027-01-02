@@ -71,12 +71,22 @@ const ONIBUS: Onibus[] = [
   { ...ONIBUS_IDA, id: '201', sentido: 'volta', longitude: -43.36 },
 ];
 
-/** Títulos das paradas e dos ônibus no mapa. A seta de direção não tem título. */
+/** Nomes das paradas e dos ônibus no mapa. */
 function titulosNoMapa() {
   return screen
-    .queryAllByTestId('marcador')
-    .map((marcador) => marcador.props.title)
-    .filter(Boolean);
+    .queryAllByLabelText(/^(Parada|Ônibus) /)
+    .map((marcador) => marcador.props.accessibilityLabel);
+}
+
+/** Coordenadas do trajeto desenhado, com a longitude antes da latitude. */
+function trajetoNoMapa() {
+  const { features } = screen.getByTestId('rota').props.data as GeoJSON.FeatureCollection;
+  const trajeto = features.find(({ properties }) => properties?.tipo === 'trajeto');
+  return (trajeto?.geometry as GeoJSON.LineString).coordinates;
+}
+
+function paraLngLat(pontos: { latitude: number; longitude: number }[]) {
+  return pontos.map(({ latitude, longitude }) => [longitude, latitude]);
 }
 
 async function abrirMapa() {
@@ -110,7 +120,7 @@ describe('Mapa da linha', () => {
     expect(
       await screen.findByRole('button', { name: 'Para Terminal Alvorada', selected: true }),
     ).toBeOnTheScreen();
-    expect(screen.getByTestId('trajeto').props.coordinates).toEqual(PONTOS_IDA);
+    expect(trajetoNoMapa()).toEqual(paraLngLat(PONTOS_IDA));
     expect(titulosNoMapa()).toEqual([
       'Parada A da ida',
       'Parada B da ida',
@@ -123,7 +133,7 @@ describe('Mapa da linha', () => {
     expect(
       screen.getByRole('button', { name: 'Para Terminal Paulo da Portela', selected: true }),
     ).toBeOnTheScreen();
-    expect(screen.getByTestId('trajeto').props.coordinates).toEqual(PONTOS_VOLTA);
+    expect(trajetoNoMapa()).toEqual(paraLngLat(PONTOS_VOLTA));
     expect(titulosNoMapa()).toEqual(['Parada A da volta', 'Parada B da volta', 'Ônibus 201']);
     expect(screen.getByText('1 ônibus neste sentido')).toBeOnTheScreen();
   });
@@ -170,5 +180,40 @@ describe('Mapa da linha', () => {
     expect(
       await screen.findByText('Sem conexão com a internet. O mapa pode aparecer incompleto.'),
     ).toBeOnTheScreen();
+  });
+
+  test('CT-28: ver os dados de um ônibus', async () => {
+    await abrirMapa();
+    await fireEvent.press(await screen.findByLabelText('Ônibus 101'));
+
+    expect(screen.getByText('Ônibus escolhido')).toBeOnTheScreen();
+    expect(screen.getByText(/^30 km\/h · posição das \d{2}:\d{2}:\d{2}$/)).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByLabelText('Parada B da ida'));
+
+    expect(screen.queryByText('Ônibus escolhido')).not.toBeOnTheScreen();
+    expect(screen.getByText('Parada escolhida')).toBeOnTheScreen();
+  });
+
+  test('CT-29: falha ao carregar o mapa de fundo', async () => {
+    const aviso = 'O mapa de fundo não carregou. A rota continua visível.';
+    await abrirMapa();
+    const estiloNormal = (await screen.findByTestId('mapa')).props.mapStyle;
+
+    await fireEvent(screen.getByTestId('mapa'), 'didFailLoadingMap');
+
+    expect(screen.getByText(aviso)).toBeOnTheScreen();
+    // O estilo reserva não pode depender da internet.
+    expect(screen.getByTestId('mapa').props.mapStyle).toMatchObject({ sources: {} });
+    expect(trajetoNoMapa()).toEqual(paraLngLat(PONTOS_IDA));
+
+    const rede = jest.mocked(useNetworkState);
+    rede.mockReturnValue({ isConnected: false, isInternetReachable: false });
+    await esperarProximaAtualizacao();
+    rede.mockReturnValue({ isConnected: true, isInternetReachable: true });
+    await esperarProximaAtualizacao();
+
+    expect(screen.getByTestId('mapa').props.mapStyle).toBe(estiloNormal);
+    expect(screen.queryByText(aviso)).not.toBeOnTheScreen();
   });
 });

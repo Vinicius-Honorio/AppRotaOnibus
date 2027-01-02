@@ -1,29 +1,59 @@
-import { useEffect, useImperativeHandle } from 'react';
+import type {
+  CameraProps,
+  GeoJSONSourceProps,
+  MapProps,
+  MarkerProps,
+} from '@maplibre/maplibre-react-native';
+import { useImperativeHandle } from 'react';
 import { View } from 'react-native';
-import type { MapMarkerProps, MapPolylineProps, MapViewProps } from 'react-native-maps';
 
-/** Chamadas que movem o mapa e os marcadores, para os testes conferirem. */
-export const animateToRegion = jest.fn();
-export const setCoordinates = jest.fn();
-export const animateMarkerToCoordinate = jest.fn();
+/** Chamada que move o mapa, para os testes conferirem. */
+export const fitBounds = jest.fn();
 
-export default function MapView({ ref, onMapReady, ...props }: MapViewProps & { ref?: never }) {
-  useImperativeHandle(ref, () => ({ animateToRegion }));
-
-  useEffect(() => {
-    onMapReady?.({} as never);
-    // O mapa de verdade avisa uma vez só que está pronto.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  return <View testID="mapa" {...props} />;
+export function Map(props: MapProps) {
+  return <View testID="mapa" {...(props as object)} />;
 }
 
-export function Marker({ ref, ...props }: MapMarkerProps & { ref?: never }) {
-  useImperativeHandle(ref, () => ({ setCoordinates, animateMarkerToCoordinate }));
-  return <View testID="marcador" accessibilityLabel={props.title} {...(props as object)} />;
+export function Camera({ ref }: CameraProps) {
+  useImperativeHandle(ref, () => ({ fitBounds }) as never);
+  return null;
 }
 
-export function Polyline(props: MapPolylineProps) {
-  return <View testID="trajeto" {...(props as object)} />;
+/** Cada ponto com nome vira um marcador que pode ser tocado, como no mapa de verdade. */
+export function GeoJSONSource({ id, data, onPress }: GeoJSONSourceProps) {
+  const { features } = data as GeoJSON.FeatureCollection;
+  const pontos = features.filter(({ properties }) => properties?.nome);
+
+  return (
+    <View testID={id} {...{ data }}>
+      {pontos.map((ponto) => (
+        <View
+          key={ponto.properties?.id}
+          testID="marcador"
+          accessibilityLabel={ponto.properties?.nome}
+          {...{
+            onPress: () =>
+              onPress?.({
+                nativeEvent: {
+                  features: [ponto],
+                  lngLat: (ponto.geometry as GeoJSON.Point).coordinates,
+                },
+              } as never),
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+export function Layer() {
+  return null;
+}
+
+export function Marker({ children, ...props }: MarkerProps) {
+  return (
+    <View testID="marcador-onibus" {...(props as object)}>
+      {children}
+    </View>
+  );
 }
