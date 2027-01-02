@@ -18,6 +18,7 @@ import {
 
 import { Carregando } from '../components/Carregando';
 import { FaixaAviso } from '../components/FaixaAviso';
+import { Icone, type NomeIcone } from '../components/Icone';
 import { MarcadorOnibus } from '../components/MarcadorOnibus';
 import { MensagemErro } from '../components/MensagemErro';
 import { Painel } from '../components/Painel';
@@ -31,6 +32,7 @@ import { formatarHorario } from '../utils/formatarHorario';
 import { limitesDosPontos } from '../utils/geografia';
 import { paradaMaisProxima } from '../utils/paradaMaisProxima';
 import { preverChegada } from '../utils/preverChegada';
+import { CANTO, CORES, TEXTO, TOQUE_MINIMO } from '../utils/tema';
 import { useMinhaLocalizacao } from '../utils/useMinhaLocalizacao';
 import { useSemConexao } from '../utils/useSemConexao';
 
@@ -184,14 +186,30 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
     });
   }
 
-  let resumoOnibus = `${onibusNoSentido.length} ônibus neste sentido`;
-  if (!onibus) resumoOnibus = falhaOnibus ? 'Ônibus indisponíveis' : 'Procurando ônibus…';
+  // A tela mostra só o essencial; o leitor de tela recebe a frase completa.
+  let resumoOnibus = {
+    curto: String(onibusNoSentido.length),
+    completo: `${onibusNoSentido.length} ônibus neste sentido`,
+  };
+  if (!onibus) {
+    resumoOnibus = falhaOnibus
+      ? { curto: 'Sem dados', completo: 'Ônibus indisponíveis' }
+      : { curto: 'Procurando…', completo: 'Procurando ônibus…' };
+  }
 
-  let aviso: string | null = null;
-  if (semConexao) aviso = 'Sem conexão com a internet. O mapa pode aparecer incompleto.';
-  else if (falhaOnibus) aviso = 'Não foi possível atualizar os ônibus. Tentando de novo…';
-  else if (falhaFundo) aviso = 'O mapa de fundo não carregou. A rota continua visível.';
-  else if (onibus && onibusNoSentido.length === 0) aviso = 'Nenhum ônibus neste sentido agora.';
+  let aviso: { texto: string; icone?: NomeIcone } | null = null;
+  if (semConexao) {
+    aviso = {
+      texto: 'Sem conexão com a internet. O mapa pode aparecer incompleto.',
+      icone: 'sem-internet',
+    };
+  } else if (falhaOnibus) {
+    aviso = { texto: 'Não foi possível atualizar os ônibus. Tentando de novo…' };
+  } else if (falhaFundo) {
+    aviso = { texto: 'O mapa de fundo não carregou. A rota continua visível.', icone: 'mapa' };
+  } else if (onibus && onibusNoSentido.length === 0) {
+    aviso = { texto: 'Nenhum ônibus neste sentido agora.', icone: 'onibus' };
+  }
 
   return (
     <View style={styles.tela}>
@@ -200,20 +218,31 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
           onPress={aoVoltar}
           accessibilityRole="button"
           accessibilityLabel="Voltar para a lista de linhas"
-          hitSlop={8}
-          style={styles.voltar}
+          style={({ pressed }) => [styles.voltar, pressed && styles.pressionado]}
         >
-          <Text style={styles.voltarTexto}>‹</Text>
+          <Icone nome="voltar" tamanho={32} />
         </Pressable>
         <View style={[styles.numero, { backgroundColor: linha.cor }]}>
           <Text style={[styles.numeroTexto, { color: linha.corTexto }]}>{linha.numero}</Text>
         </View>
         <View style={styles.descricao}>
           <Text style={styles.nome}>{linha.nome}</Text>
-          <Text style={styles.detalhe}>{resumoOnibus}</Text>
-          {onibusNoSentido.length > 0 && (
-            <Text style={styles.detalhe}>Última posição: {formatarHorario(ultimaPosicao)}</Text>
-          )}
+          <View style={styles.detalhes}>
+            <View style={styles.detalhe} accessible accessibilityLabel={resumoOnibus.completo}>
+              <Icone nome="onibus" tamanho={24} />
+              <Text style={styles.quantidade}>{resumoOnibus.curto}</Text>
+            </View>
+            {onibusNoSentido.length > 0 && (
+              <View
+                style={styles.detalhe}
+                accessible
+                accessibilityLabel={`Última posição: ${formatarHorario(ultimaPosicao)}`}
+              >
+                <Icone nome="relogio" tamanho={20} cor={CORES.textoSuave} />
+                <Text style={styles.horario}>{formatarHorario(ultimaPosicao)}</Text>
+              </View>
+            )}
+          </View>
         </View>
       </View>
 
@@ -225,18 +254,24 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
               key={item.sentido}
               onPress={() => escolherSentido(item.sentido)}
               accessibilityRole="button"
+              accessibilityLabel={`Para ${item.destino}`}
               accessibilityState={{ selected: selecionado }}
               style={[styles.sentido, selecionado && styles.sentidoSelecionado]}
             >
+              <Icone
+                nome="avancar"
+                tamanho={24}
+                cor={selecionado ? CORES.destaque : CORES.principal}
+              />
               <Text style={[styles.sentidoTexto, selecionado && styles.sentidoTextoSelecionado]}>
-                Para {item.destino}
+                {item.destino}
               </Text>
             </Pressable>
           );
         })}
       </View>
 
-      {aviso && !erroLinha && <FaixaAviso texto={aviso} />}
+      {aviso && !erroLinha && <FaixaAviso {...aviso} />}
 
       <View style={styles.mapa}>
         {!detalhes && !erroLinha && <Carregando texto="Carregando a linha…" />}
@@ -253,6 +288,8 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
           <MensagemErro
             mensagem="Esta linha não foi encontrada."
             textoBotao="Voltar para a lista"
+            icone="buscar"
+            iconeBotao="voltar"
             aoTocar={aoVoltar}
           />
         )}
@@ -359,40 +396,64 @@ export function MapaScreen({ linha, aoVoltar }: Props) {
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: '#fff' },
+  tela: { flex: 1, backgroundColor: CORES.fundo },
   cabecalho: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 56,
+    paddingTop: 48,
     paddingBottom: 12,
-    paddingHorizontal: 16,
+    paddingLeft: 4,
+    paddingRight: 16,
   },
-  voltar: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  voltarTexto: { fontSize: 36, lineHeight: 38, color: '#12324a' },
-  numero: { minWidth: 52, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  numeroTexto: { fontSize: 18, fontWeight: '700' },
-  descricao: { flex: 1, marginLeft: 14 },
-  nome: { fontSize: 16, fontWeight: '600', color: '#12324a' },
-  detalhe: { marginTop: 2, fontSize: 14, color: '#4a5b68' },
+  voltar: {
+    width: TOQUE_MINIMO,
+    height: TOQUE_MINIMO,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressionado: { opacity: 0.6 },
+  numero: {
+    minWidth: 60,
+    minHeight: 60,
+    paddingHorizontal: 8,
+    borderRadius: CANTO,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  numeroTexto: { fontSize: 28, fontWeight: '700' },
+  descricao: { flex: 1, marginLeft: 12 },
+  nome: { fontSize: 16, fontWeight: '600', color: CORES.texto },
+  detalhes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 16,
+    marginTop: 4,
+  },
+  detalhe: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  quantidade: { fontSize: TEXTO.normal, fontWeight: '700', color: CORES.texto },
+  horario: { fontSize: 16, color: CORES.textoSuave },
   sentidos: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
   sentido: {
     flex: 1,
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: TOQUE_MINIMO,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#e8eef2',
+    borderRadius: CANTO,
+    backgroundColor: CORES.fundoSuave,
   },
-  sentidoSelecionado: { backgroundColor: '#12324a' },
-  sentidoTexto: { fontSize: 14, fontWeight: '600', textAlign: 'center', color: '#12324a' },
-  sentidoTextoSelecionado: { color: '#fff' },
+  sentidoSelecionado: { backgroundColor: CORES.principal },
+  sentidoTexto: { flex: 1, fontSize: 16, fontWeight: '600', color: CORES.texto },
+  sentidoTextoSelecionado: { color: CORES.textoSobrePrincipal },
   mapa: { flex: 1 },
   fonte: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 48,
     fontSize: 12,
-    color: '#4a5b68',
+    color: CORES.textoSuave,
   },
 });
