@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { MapaScreen } from '../src/screens/MapaScreen';
 import { buscarLinha } from '../src/services/linhasService';
@@ -73,12 +73,18 @@ async function abrirMapa(onibus: Onibus[]) {
   await render(<MapaScreen linha={LINHA} aoVoltar={jest.fn()} />);
 
   const naIda = onibus.filter(({ sentido }) => sentido === 'ida').length;
-  expect(await screen.findByText(`${naIda} ônibus neste sentido`)).toBeOnTheScreen();
+  expect(await screen.findByLabelText(`${naIda} ônibus neste sentido`)).toBeOnTheScreen();
 }
 
 async function tocarNaParada(nome: string) {
   await fireEvent.press(await screen.findByLabelText(nome));
-  expect(screen.getByText('Parada escolhida')).toBeOnTheScreen();
+  expect(screen.getByLabelText(new RegExp(`^Parada escolhida: ${nome}`))).toBeOnTheScreen();
+}
+
+/** Confere o texto curto da tela e a frase completa do leitor de tela. */
+function conferirPrevisao(nome: string, curto: string, completo: string) {
+  const painel = within(screen.getByLabelText(`Parada escolhida: ${nome}. ${completo}`));
+  expect(painel.getByText(curto)).toBeOnTheScreen();
 }
 
 beforeEach(() => {
@@ -98,7 +104,7 @@ describe('Previsão de chegada', () => {
 
     await tocarNaParada('Parada do meio');
 
-    expect(screen.getByText('Próximo ônibus: cerca de 6 min')).toBeOnTheScreen();
+    conferirPrevisao('Parada do meio', '6 min', 'Próximo ônibus: cerca de 6 min');
   });
 
   test('CT-18: ignorar ônibus que não vão passar', async () => {
@@ -106,7 +112,7 @@ describe('Previsão de chegada', () => {
 
     await tocarNaParada('Parada do meio');
 
-    expect(screen.getByText('Nenhum ônibus a caminho agora.')).toBeOnTheScreen();
+    conferirPrevisao('Parada do meio', 'Nenhum a caminho', 'Nenhum ônibus a caminho agora.');
   });
 
   test('CT-19: ônibus chegando', async () => {
@@ -115,7 +121,7 @@ describe('Previsão de chegada', () => {
 
     await tocarNaParada('Parada do meio');
 
-    expect(screen.getByText('Próximo ônibus: chegando')).toBeOnTheScreen();
+    conferirPrevisao('Parada do meio', 'Chegando', 'Próximo ônibus: chegando');
   });
 
   test('CT-20: sem previsão possível na primeira parada', async () => {
@@ -123,9 +129,11 @@ describe('Previsão de chegada', () => {
 
     await tocarNaParada('Primeira parada');
 
-    expect(
-      screen.getByText('A linha começa aqui: sem previsão de chegada.'),
-    ).toBeOnTheScreen();
+    conferirPrevisao(
+      'Primeira parada',
+      'Começa aqui',
+      'A linha começa aqui: sem previsão de chegada.',
+    );
   });
 
   test('CT-20: sem previsão possível após falha ao atualizar', async () => {
@@ -137,7 +145,7 @@ describe('Previsão de chegada', () => {
 
     await tocarNaParada('Parada do meio');
 
-    expect(screen.getByText('Previsão indisponível agora.')).toBeOnTheScreen();
-    expect(screen.queryByText(/^Próximo ônibus/)).not.toBeOnTheScreen();
+    conferirPrevisao('Parada do meio', 'Sem previsão', 'Previsão indisponível agora.');
+    expect(screen.queryByLabelText(/Próximo ônibus/)).not.toBeOnTheScreen();
   });
 });

@@ -1,25 +1,47 @@
 import type { Parada } from '../types/transporte';
 import { formatarDistancia } from '../utils/formatarDistancia';
 import type { SituacaoLocalizacao } from '../utils/useMinhaLocalizacao';
-import { Painel } from './Painel';
+import type { NomeIcone } from './Icone';
+import { Painel, type Previsao } from './Painel';
 
-const TEXTOS: Record<
+const AVISOS: Record<
   Exclude<SituacaoLocalizacao, 'ligada'>,
-  { texto: string; botao: string | null }
+  {
+    icone: NomeIcone;
+    titulo: string;
+    /** Frase para o leitor de tela. */
+    completo: string;
+    botao?: { icone: NomeIcone; texto: string };
+  }
 > = {
   desligada: {
-    texto: 'Toque em uma parada para ver a previsão ou descubra a mais próxima.',
-    botao: 'Usar localização',
+    icone: 'parada',
+    titulo: 'Toque em uma parada',
+    completo: 'Toque em uma parada para ver a previsão ou descubra a mais próxima.',
+    botao: { icone: 'localizacao', texto: 'Perto de mim' },
   },
-  procurando: { texto: 'Procurando sua localização…', botao: null },
-  negada: { texto: 'Sem permissão para usar sua localização.', botao: 'Permitir' },
+  procurando: {
+    icone: 'localizacao',
+    titulo: 'Procurando…',
+    completo: 'Procurando sua localização…',
+  },
+  negada: {
+    icone: 'localizacao',
+    titulo: 'Sem permissão',
+    completo: 'Sem permissão para usar sua localização.',
+    botao: { icone: 'certo', texto: 'Permitir' },
+  },
   bloqueada: {
-    texto: 'Permita a localização nas configurações do aparelho.',
-    botao: 'Configurações',
+    icone: 'localizacao',
+    titulo: 'Permita a localização',
+    completo: 'Permita a localização nas configurações do aparelho.',
+    botao: { icone: 'configuracoes', texto: 'Configurações' },
   },
   indisponivel: {
-    texto: 'Localização indisponível. Confira se ela está ligada no aparelho.',
-    botao: 'Tentar de novo',
+    icone: 'alerta',
+    titulo: 'Ligue a localização',
+    completo: 'Localização indisponível. Confira se ela está ligada no aparelho.',
+    botao: { icone: 'tentar', texto: 'Tentar de novo' },
   },
 };
 
@@ -27,7 +49,7 @@ type Props = {
   situacao: SituacaoLocalizacao;
   maisProxima: { parada: Parada; distancia: number } | null;
   /** Previsão de chegada na parada mais próxima. */
-  previsao: string | null;
+  previsao: Previsao | null;
   aoAtivar: () => void;
   aoVerNoMapa: () => void;
 };
@@ -41,21 +63,38 @@ export function PainelLocalizacao({
   aoVerNoMapa,
 }: Props) {
   if (situacao !== 'ligada') {
-    const { texto, botao } = TEXTOS[situacao];
+    const { icone, titulo, completo, botao } = AVISOS[situacao];
     return (
-      <Painel detalhes={[texto]} botao={botao ? { texto: botao, aoTocar: aoAtivar } : undefined} />
+      <Painel
+        icone={icone}
+        titulo={titulo}
+        descricao={completo}
+        botao={botao && { ...botao, aoTocar: aoAtivar }}
+      />
     );
   }
 
   if (!maisProxima) return null;
 
-  const distancia = `${formatarDistancia(maisProxima.distancia)} em linha reta`;
+  const { nome } = maisProxima.parada;
+  const distancia = formatarDistancia(maisProxima.distancia);
   return (
     <Painel
-      rotulo="Parada mais próxima"
-      titulo={maisProxima.parada.nome}
-      detalhes={previsao ? [distancia, previsao] : [distancia]}
-      botao={{ texto: 'Ver no mapa', aoTocar: aoVerNoMapa }}
+      icone="parada"
+      titulo={nome}
+      detalhes={[{ icone: 'localizacao', texto: distancia }]}
+      previsao={previsao}
+      descricao={[
+        `Parada mais próxima: ${nome}`,
+        `${distancia} em linha reta`,
+        ...(previsao ? [previsao.completo] : []),
+      ].join('. ')}
+      botao={{
+        icone: 'mapa',
+        texto: 'Mapa',
+        descricao: 'Ver no mapa',
+        aoTocar: aoVerNoMapa,
+      }}
     />
   );
 }

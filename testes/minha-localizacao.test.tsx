@@ -81,16 +81,18 @@ describe('Minha localização', () => {
     await abrirMapa();
     expect(requestForegroundPermissionsAsync).not.toHaveBeenCalled();
 
-    await fireEvent.press(screen.getByText('Usar localização'));
+    await fireEvent.press(screen.getByText('Perto de mim'));
 
-    expect(await screen.findByText('Parada mais próxima')).toBeOnTheScreen();
+    expect(
+      await screen.findByLabelText(/^Parada mais próxima: Ida perto\. 500 m em linha reta/),
+    ).toBeOnTheScreen();
     expect(screen.getByText('Ida perto')).toBeOnTheScreen();
-    expect(screen.getByText('500 m em linha reta')).toBeOnTheScreen();
+    expect(screen.getByText('500 m')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByText('Para Santa Cruz'));
+    await fireEvent.press(screen.getByLabelText('Para Santa Cruz'));
 
     expect(screen.getByText('Volta perto')).toBeOnTheScreen();
-    expect(screen.getByText('200 m em linha reta')).toBeOnTheScreen();
+    expect(screen.getByText('200 m')).toBeOnTheScreen();
     expect(screen.queryByText('Ida perto')).not.toBeOnTheScreen();
   });
 
@@ -98,9 +100,12 @@ describe('Minha localização', () => {
     jest.mocked(requestForegroundPermissionsAsync).mockResolvedValue(permissao(false, true));
     await abrirMapa();
 
-    await fireEvent.press(screen.getByText('Usar localização'));
+    await fireEvent.press(screen.getByText('Perto de mim'));
 
-    expect(await screen.findByText('Sem permissão para usar sua localização.')).toBeOnTheScreen();
+    expect(
+      await screen.findByLabelText('Sem permissão para usar sua localização.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Sem permissão')).toBeOnTheScreen();
     expect(screen.getByText('Permitir')).toBeOnTheScreen();
     expect(watchPositionAsync).not.toHaveBeenCalled();
   });
@@ -110,11 +115,12 @@ describe('Minha localização', () => {
     jest.mocked(requestForegroundPermissionsAsync).mockResolvedValue(permissao(false, false));
     await abrirMapa();
 
-    await fireEvent.press(screen.getByText('Usar localização'));
+    await fireEvent.press(screen.getByText('Perto de mim'));
 
     expect(
-      await screen.findByText('Permita a localização nas configurações do aparelho.'),
+      await screen.findByLabelText('Permita a localização nas configurações do aparelho.'),
     ).toBeOnTheScreen();
+    expect(screen.getByText('Permita a localização')).toBeOnTheScreen();
     expect(abrirConfiguracoes).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByText('Configurações'));
@@ -130,12 +136,13 @@ describe('Minha localização', () => {
     await abrirMapa();
 
     const aviso = 'Localização indisponível. Confira se ela está ligada no aparelho.';
-    expect(await screen.findByText(aviso)).toBeOnTheScreen();
+    expect(await screen.findByLabelText(aviso)).toBeOnTheScreen();
+    expect(screen.getByText('Ligue a localização')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByText('Tentar de novo'));
 
     expect(await screen.findByText('Ida perto')).toBeOnTheScreen();
-    expect(screen.getByText('500 m em linha reta')).toBeOnTheScreen();
-    expect(screen.queryByText(aviso)).not.toBeOnTheScreen();
+    expect(screen.getByText('500 m')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(aviso)).not.toBeOnTheScreen();
   });
 });
